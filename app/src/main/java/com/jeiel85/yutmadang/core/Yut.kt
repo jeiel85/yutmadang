@@ -161,8 +161,8 @@ fun choose(game: Game, random: Random): Move {
         worth += caught.sumOf { 60.0 + 3.0 * (far(WAIT) - far(move.to)) }
         if (joined > 0) worth += 12.0
         if (move.to != OUT) {
-            // Every piece of the other side that one throw could bring here, those waiting to come on among them, counted once per place.
-            val risk = theirs.filter { it != OUT && it != move.to }.distinct().sumOf { from -> Throw.entries.filter { way(from, it.steps).last() == move.to }.sumOf { it.chance } }.coerceAtMost(1.0)
+            // Every piece of the other side that one throw could bring here, counted once per place: those waiting to come on among them, and those this move catches, which wait from then on.
+            val risk = theirs.filter { it != OUT }.map { if (it == move.to) WAIT else it }.distinct().sumOf { from -> Throw.entries.filter { way(from, it.steps).last() == move.to }.sumOf { it.chance } }.coerceAtMost(1.0)
             worth -= risk * (together + joined) * (25.0 + 3.0 * (far(WAIT) - far(move.to)))
         }
         worth + random.nextDouble() * .5

@@ -68,6 +68,7 @@ import com.jeiel85.yutmadang.core.PLACES
 import com.jeiel85.yutmadang.core.WAIT
 import com.jeiel85.yutmadang.core.cast
 import com.jeiel85.yutmadang.core.choose
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -153,6 +154,8 @@ internal fun Table(
     inHand: Int? = null, fallen: Cast? = null,
 ) {
     val scope = rememberCoroutineScope()
+    /** A new game: whatever this one was still doing (the computer's turn, a piece walking) is stopped first, so that it cannot write itself down over the new one. */
+    val fresh = { scope.coroutineContext.cancelChildren(); again() }
     val mat = ImageBitmap.imageResource(R.drawable.mat)
     val tokens = listOf(ImageBitmap.imageResource(R.drawable.token_gam), ImageBitmap.imageResource(R.drawable.token_jjok))
     val sticks = listOf(ImageBitmap.imageResource(R.drawable.stick_round), ImageBitmap.imageResource(R.drawable.stick_flat))
@@ -230,6 +233,7 @@ internal fun Table(
             thrown != null -> "${thrown.word} · ${thrown.steps}칸" + if (thrown.again) " · 한 번 더" else ""
             over != null -> ""
             game.turn == THEM -> "컴퓨터 차례"
+            busy -> ""  // my sticks in the air or my piece on its way: nothing is asked for yet
             game.casts > 0 -> if (game.hand.isEmpty()) "내 차례 · 윷을 던져요" else "한 번 더 던져요"
             picked != null -> "갈 곳을 골라요"
             else -> "옮길 말을 골라요"
@@ -243,11 +247,15 @@ internal fun Table(
         fun middle(place: Int) = when (place) { WAIT -> frame.wait(ME, seen[ME].count { it == WAIT } - 1); OUT -> frame.out(ME, seen[ME].count { it == OUT }); else -> frame.place(place) }
         /** A touch means the nearest place the picked piece can go to, else the nearest piece that can move; anywhere else puts the picked piece down. */
         val touched by rememberUpdatedState { at: Offset ->
-            fun nearest(places: List<Int>) = places.minByOrNull { (middle(it) - at).getDistance() }?.takeIf { (middle(it) - at).getDistance() <= frame.reach }
+            fun far(place: Int) = (middle(place) - at).getDistance()
+            fun nearest(places: List<Int>) = places.minByOrNull { far(it) }?.takeIf { far(it) <= frame.reach }
             val from = picked
             val to = if (from == null) null else nearest(options.filter { it.from == from }.map { it.to }.distinct())
-            if (from != null && to != null) act { perform(options.filter { it.from == from && it.to == to }.minBy { it.with.steps }) }
-            else nearest(options.map { it.from }.distinct())?.let { choice(it) } ?: run { picked = null }
+            val piece = nearest(options.map { it.from }.distinct())
+            // Where places lie closer together than a finger is wide, a place to go must not win over a piece that was touched more nearly (the picked one, to put it down, or another).
+            // A place and a piece on the same spot are the place: the picked piece goes to ride with the one standing there.
+            if (from != null && to != null && (piece == null || far(to) <= far(piece))) act { perform(options.filter { it.from == from && it.to == to }.minBy { it.with.steps }) }
+            else if (piece != null) choice(piece) else picked = null
         }
 
         Canvas(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { touched(it) } }) {
@@ -336,7 +344,7 @@ internal fun Table(
             Text("${won}승 ${lost}패", Modifier.weight(1f), color = INK, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Tool(Icons.AutoMirrored.Outlined.HelpOutline, "놀이 방법") { rules = true }
             Tool(if (soundOn) Icons.AutoMirrored.Outlined.VolumeUp else Icons.AutoMirrored.Outlined.VolumeOff, if (soundOn) "소리 끄기" else "소리 켜기", setSound)
-            Tool(Icons.Outlined.Refresh, "새 판") { if (over != null || (game.at.all { side -> side.all { it == WAIT } } && game.hand.isEmpty())) again() else asking = true }
+            Tool(Icons.Outlined.Refresh, "새 판") { if (over != null || (game.at.all { side -> side.all { it == WAIT } } && game.hand.isEmpty())) fresh() else asking = true }
         }
 
         // Below: whose turn it is, the sticks as they fell, the throws in hand, and the button that throws.
@@ -383,7 +391,7 @@ internal fun Table(
             ) {
                 Text(if (winner == ME) "이겼어요" else "졌어요", color = INK, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
                 Text("${won}승 ${lost}패", Modifier.padding(top = 2.dp, bottom = 12.dp), color = INK, fontSize = 15.sp, lineHeight = 20.sp)
-                Button(again, Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(25.dp), colors = ButtonDefaults.buttonColors(INK, PAPER)) { Text("한 판 더", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                Button(fresh, Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(25.dp), colors = ButtonDefaults.buttonColors(INK, PAPER)) { Text("한 판 더", fontSize = 16.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }
@@ -396,7 +404,7 @@ internal fun Table(
     )
     if (asking) AlertDialog(
         onDismissRequest = { asking = false },
-        confirmButton = { TextButton({ asking = false; again() }) { Text("새 판") } },
+        confirmButton = { TextButton({ asking = false; fresh() }) { Text("새 판") } },
         dismissButton = { TextButton({ asking = false }) { Text("계속 두기") } },
         text = { Text("두던 판을 그만두고 새 판을 시작할까요?", textAlign = TextAlign.Start) },
     )

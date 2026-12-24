@@ -45,7 +45,8 @@ def wait(f, seconds=8):
     return v
 def box(words, xml=None, starts=False):
     """Where the thing on the screen is that says exactly these words (or begins with them), or None."""
-    m = re.search(rf'(?:text|content-desc)="{re.escape(words)}{"[^\"]*" if starts else ""}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml or screen())
+    more = '[^"]*' if starts else ""
+    m = re.search(rf'(?:text|content-desc)="{re.escape(words)}{more}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml or screen())
     return tuple(int(m[k]) for k in (1, 2, 3, 4)) if m else None
 def find(words, xml=None, starts=False):
     b = box(words, xml, starts); return ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) if b else None
@@ -80,8 +81,9 @@ def my_move(xml=None):
     xml = xml or screen(); s = state()
     if s["casts"] > 0:
         tap(find("윷 던지기", xml)); check(lambda: state()["log"] != s["log"], "a throw was written down"); return "throw"
-    can = re.search(r'content-desc="((?:기다리는 )?내 말 \d개[^"]*옮길 수 있음)"', xml); check(bool(can), f"with {s['hand']} in hand a piece can move")
-    tap(find(can[1], xml))
+    # A piece of mine that is still walking is not yet offered: the screen is read again until one is.
+    mark = r'content-desc="((?:기다리는 )?내 말 \d개[^"]*옮길 수 있음)"'; can = re.search(mark, xml) or wait(lambda: re.search(mark, screen()), 8); check(bool(can), f"with {s['hand']} in hand a piece can move")
+    tap(find(can[1]))
     def after():
         """Either the piece has gone (it had one place to go), or the places it can go to are offered, each named by its throw."""
         if state()["log"] != s["log"]: return "moved"

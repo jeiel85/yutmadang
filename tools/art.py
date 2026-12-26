@@ -29,6 +29,22 @@ def cut(name, size, square=False):
 made = [cut("stick-flat", 420), cut("stick-round", 420), cut("token-gam", 220, True), cut("token-jjok", 220, True)]
 mat = Image.open(ART / "mat.png").convert("RGB").resize((640, 640), Image.LANCZOS); mat.save(RES / "mat.webp", "WEBP", quality=78, method=6)
 print("mat:", mat.size, (RES / "mat.webp").stat().st_size // 1024, "KB")
+
+# The title: the yard at dusk. The sticks that were drawn in the air are taken out of the sky (on the title the menu's own sticks fall): each is a slanting box, filled anew from the sky around it.
+yard = np.asarray(Image.open(ART / "title.png").convert("RGB")).astype(np.float32); ys, xs = np.mgrid[0:yard.shape[0], 0:yard.shape[1]]
+# (`wall` is where a house stands beside the second of them: nothing is taken from it.)
+for cx, cy, half, wide, slant, wall in ((195, 383, 128, 34, 40.8, 0), (199, 592, 120, 30, -37, 100), (812, 370, 124, 30, -51, 0), (850, 554, 134, 34, -43.4, 0)):
+    c, s = np.cos(np.radians(slant)), np.sin(np.radians(slant)); u = (xs - cx) * c + (ys - cy) * s; v = -(xs - cx) * s + (ys - cy) * c
+    box = (abs(u) < half + 9) & (abs(v) < wide + 9) & (xs >= wall); y0, y1, x0, x1 = ys[box].min() - 2, ys[box].max() + 3, max(xs[box].min() - 2, wall), xs[box].max() + 3
+    part = yard[y0:y1, x0:x1].copy(); hole = box[y0:y1, x0:x1]
+    # (Begun with what is straight above and below, then let settle until every point is the mean of its neighbours.)
+    for x in range(part.shape[1]):
+        rows = np.where(hole[:, x])[0]
+        if len(rows): a, b = rows[0] - 1, rows[-1] + 1; k = ((rows - a) / (b - a))[:, None]; part[rows, x] = part[a, x] * (1 - k) + part[b, x] * k
+    for n in range(500):
+        big = np.pad(part, ((1, 1), (1, 1), (0, 0)), mode="edge"); part[hole] = ((big[:-2, 1:-1] + big[2:, 1:-1] + big[1:-1, :-2] + big[1:-1, 2:]) / 4)[hole]
+    yard[y0:y1, x0:x1][hole] = (part + np.random.default_rng(1).normal(0, 1.2, part.shape))[hole]
+out = RES / "title.webp"; Image.fromarray(yard.clip(0, 255).astype(np.uint8)).save(out, "WEBP", quality=84, method=6); print("title:", out.stat().st_size // 1024, "KB; foot", yard[1530, 500].round())
 if "--preview" in sys.argv:
     # Everything laid on the mat and on a dark ground, to see the cut edges.
     sheet = Image.new("RGB", (1280, 640), "#2A2A2A"); sheet.paste(mat, (0, 0))

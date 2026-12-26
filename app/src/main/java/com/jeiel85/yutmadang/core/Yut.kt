@@ -168,3 +168,6 @@ fun choose(game: Game, random: Random): Move {
         worth + random.nextDouble() * .5
     }
 }
+
+/** What is kept between games: how many were won and how many lost. */
+data class Score(val won: Int = 0, val lost: Int = 0) { val any get() = won + lost > 0 }

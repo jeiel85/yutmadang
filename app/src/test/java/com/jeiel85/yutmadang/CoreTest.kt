@@ -1,5 +1,6 @@
 package com.jeiel85.yutmadang
 
+import com.jeiel85.yutmadang.core.Breaks
 import com.jeiel85.yutmadang.core.CENTRE
 import com.jeiel85.yutmadang.core.Cast
 import com.jeiel85.yutmadang.core.Game
@@ -7,12 +8,14 @@ import com.jeiel85.yutmadang.core.HOME
 import com.jeiel85.yutmadang.core.OUT
 import com.jeiel85.yutmadang.core.PIECES
 import com.jeiel85.yutmadang.core.PLACES
+import com.jeiel85.yutmadang.core.Score
 import com.jeiel85.yutmadang.core.Throw
 import com.jeiel85.yutmadang.core.WAIT
 import com.jeiel85.yutmadang.core.cast
 import com.jeiel85.yutmadang.core.choose
 import com.jeiel85.yutmadang.core.far
 import com.jeiel85.yutmadang.core.way
+import com.jeiel85.yutmadang.ui.Match
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -152,5 +155,19 @@ class CoreTest {
             wins[g.winner!!]++
         }
         assertTrue("both sides win some: ${wins.toList()}", wins.all { it >= 15 })
+    }
+
+    @Test fun `a full-screen ad comes after the first two games, and not again for a while`() {
+        val b = Breaks(); assertFalse(b.due(0)); b.finished(); assertFalse(b.due(500)); b.finished(); assertTrue(b.due(500)); b.shown(500); b.finished()
+        assertFalse(b.due(501)); assertFalse(b.due(649)); assertTrue(b.due(650))
+    }
+
+    @Test fun `a game can be gone on with once something was done in it, until it is over, and a new one or a wiped count is written down`() {
+        var log = "?"; var score = Score(); val m = Match(keep = { l, s -> log = l; score = s }); assertFalse(m.under)
+        m.game.take(Throw.DO); m.save(); assertTrue(m.under); assertEquals(m.game.log, log); assertTrue(Match(log).under)
+        m.fresh(); assertFalse(m.under); assertEquals("", log)
+        m.ended(true); m.ended(false); m.ended(true); assertEquals(Score(2, 1), score); assertTrue(score.any)
+        m.game.take(Throw.GAE); m.wipe(); assertEquals(Score(), score); assertEquals("a game under way is kept", m.game.log, log)
+        val last = Match("1;0;0;D;20.30.30.30;0.3.27.30"); assertTrue(last.under); last.game.play(last.game.moves().single()); assertEquals(0, last.game.winner); assertFalse("a game that is over cannot be gone on with", last.under)
     }
 }

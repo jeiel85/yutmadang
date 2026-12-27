@@ -56,7 +56,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
     private var placed = ""
     private var told = ""
     /** Pictures still to be got ready while the studio's mark is up, so that nothing stutters later. */
-    private val waiting = ArrayDeque(listOf("title", "logo", "bar", "slab", "band", "spot", "corner", "coin", "luck", "goblin0", "goblin1") + List(4) { "land$it" } + List(4) { "horse$it" } + List(House.entries.size) { "house$it" } + List(Sticks.entries.size) { "round$it" } + List(Sticks.entries.size) { "flat$it" } + List(Gear.entries.size) { "gear$it" })
+    internal val waiting = ArrayDeque(listOf("title", "logo", "bar", "slab", "band", "spot", "corner", "coin", "luck", "goblin0", "goblin1") + List(4) { "land$it" } + List(4) { "horse$it" } + List(House.entries.size) { "house$it" } + List(Sticks.entries.size) { "round$it" } + List(Sticks.entries.size) { "flat$it" } + List(Gear.entries.size) { "gear$it" })
 
     override fun create() {
         kit = Kit(); ears = Ears(host); ui = Ui(kit, ears); save = Save(host.read("save"))
@@ -226,7 +226,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
             val h = min(5.2f, (high - ui.low - .2f) / 3)
             for (t in Sticks.entries) { val x = c + (t.ordinal % 2 - .5f) * w / 2; val y = high - h * (t.ordinal / 2 + .5f); val own = save.has(t); val used = save.sticks == t; ui.panel(x, y, w / 2 - .14f, h - .2f, if (used) Ink.PAPER else if (own) Ink.CREAM else Ink.ASH); for (n in 0..3) ui.fit(if (n % 2 == 0) "round${t.ordinal}" else "flat${t.ordinal}", x + (n - 1.5f) * .62f, y + h * .2f, 1f, h * .46f, turn = (n - 1.5f) * -6f + if (used) sin(since * 5f + n) * 3f else 0f)
                 ui.title(Words.name(t), x, y - h * .115f, .48f, Ink.DARK, within = w / 2 - .7f); ui.words(Words.effect(t), x, y - h * .21f, .29f, Ink.CARD, within = w / 2 - .7f)
-                if (used) ui.title("쓰는 중", x, y - h * .345f, .44f, Ink.RED) else if (own) ui.button("쓰기 ${Words.name(t)}", "쓰기", x, y - h * .345f, 2.6f, .95f, Ink.GREEN) { save.use(t); ears.sound("deal", .6f); keep() } else ui.button("사기 ${Words.name(t)}", "${t.price}", x, y - h * .345f, 2.6f, .95f, if (save.coins >= t.price) Ink.RED else Ink.DARK, icon = "coin") { if (save.buy(t)) { ears.sound("won"); keep() } else ears.sound("wrong", .5f) } }
+                if (used) ui.title("쓰는 중", x, y - h * .345f, .44f, Ink.RED) else if (own) ui.button("쓰기 ${Words.name(t)}", "쓰기", x, y - h * .345f, 2.6f, .95f, Ink.GREEN) { save.use(t); ears.sound("clack", .8f); keep() } else ui.button("사기 ${Words.name(t)}", "${t.price}", x, y - h * .345f, 2.6f, .95f, if (save.coins >= t.price) Ink.RED else Ink.DARK, icon = "coin") { if (save.buy(t)) { ears.sound("won"); keep() } else ears.sound("wrong", .5f) } }
         } else { val tall = min(3.1f, (high - ui.low - .2f) / Gear.entries.size)
             for ((n, g) in Gear.entries.withIndex()) { val l = save[g]; val y = high - tall * (n + .5f); ui.panel(c, y, w, tall - .2f); ui.fit("gear$n", c - w / 2 + 1.25f, y, 1.7f, tall - .7f); val x = c - w / 2 + 2.3f; ui.title(Words.name(g), x, y + tall * .22f, .56f, Ink.DARK, Align.left); ui.words(Words.effect(g, max(1, l)), x, y - .06f, .38f, Ink.CARD, Align.left, within = w - 5.3f)
                 for (i in 0 until g.most) kit.draw(kit.disc, x + .1f + i * .32f, y - tall * .26f, .22f, .22f, 0f, if (i < l) Ink.RED else Ink.ASH, if (i < l) 1f else .6f)

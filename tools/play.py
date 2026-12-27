@@ -37,7 +37,7 @@ def last(head): return next((l for l in reversed(lines) if l.startswith(head)), 
 def until(what, test, wait=25):
     end = time.time() + wait
     while time.time() < end:
-        if test(): return
+        if (r := test()): return r
         time.sleep(.1)
     fail(f"waited {wait} s for {what}; screen: {last('screen')!r}, run: {last('run')!r}")
 def screen(want, wait=25): until(f"screen {want}", lambda: last("screen") == f"screen {want}", wait); time.sleep(.25)

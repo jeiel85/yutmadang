@@ -139,7 +139,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
 
     private fun controls() {
         ui.round("멈춤", ui.w - .85f, ui.high - .68f, .46f, { yard?.cancel(); show(Over.PAUSE) }) { x, y, r -> for (s in intArrayOf(-1, 1)) kit.box(x + s * r * .3f - r * .13f, y - r * .42f, r * .26f, r * .84f, Ink.PAPER) }
-        val y = yard ?: return; val r = y.run; if (over == Over.NONE && r.phase == Phase.THROW && r.enough && y.idle && y.swing < 0f && r.throws > 0) ui.button("마당 끝내기", "마당 끝내기", ui.w / 2, ui.low + 5.05f, 4.6f, 1.05f, Ink.GREEN, small = "남은 윷 ${r.throws}번 = ${r.throws * 6 * r.yard}점") { r.stop(); y.gather() }
+        val y = yard ?: return; val r = y.run; if (over == Over.NONE && r.phase == Phase.THROW && r.enough && y.idle && !y.calling && y.swing < 0f && r.throws > 0) ui.button("마당 끝내기", "마당 끝내기", ui.w / 2, ui.low + 5.05f, 4.6f, 1.05f, Ink.GREEN, small = "남은 윷 ${r.throws}번 = ${r.throws * 6 * r.yard}점") { r.stop(); y.gather() }
     }
 
     private fun logo() {

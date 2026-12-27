@@ -64,6 +64,7 @@ if missing and "--stand-in" in sys.argv:
         if sheet in missing:
             for k, n in enumerate(names): plain(n, *((92, 460) if n[:4] in ("roun", "flat") else (size, size)), (4 if n.startswith("round") else 5 if n.startswith("flat") or n == "spot" else k), {"coin": "엽", "luck": "복", "spot": "", "corner": "", "goblin0": "깨", "goblin1": "묶", "post": ""}.get(n, "" if n[:4] in ("roun", "flat") else "말" if n.startswith("horse") else n.strip("abcdefghijklmnopqrstuvwxyz")), .5 if n in ("coin", "spot", "corner") or n[:4] in ("roun", "flat") else .25)
     mark.write_text("Some pictures are stand-ins: " + ", ".join(missing) + "\n", newline="\n")
+if missing and "--stand-in" not in sys.argv: mark.write_text("Not drawn yet: " + ", ".join(missing) + "\n", newline="\n"); print("NOT DRAWN YET: " + ", ".join(missing))
 print("\n".join(f"{n} {s} {k} KB" for n, s, k in made if "--stand-in" not in sys.argv))
 if "--sheet" in sys.argv:
     W = 1600; board = Image.new("RGB", (W, 2400), (120, 120, 110)); x = y = row = 0

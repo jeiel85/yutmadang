@@ -63,9 +63,12 @@ class Yard(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     val idle get() = queue.isEmpty() && busy <= 0f && laters.isEmpty() && air < 0f
 
     // ---- Where things are
-    private val side get() = min(min(ui.w - 1.7f, 9.4f), (ui.high - ui.low - 8.4f) / .94f)
+    /** (On a short screen the board is smaller, so that the houses of the far row stay under the dark band.) */
+    private val side get() = min(min(ui.w - 1.7f, 9.4f), (ui.high - ui.low - 10.3f) / .94f)
+    /** How large things are on it. */
+    private val grain get() = min(1f, side / 8.3f)
     private val cx get() = ui.w / 2
-    private val cy get() = (ui.low + 5.7f + ui.high - 2.5f) / 2
+    private val cy get() = min((ui.low + 5.7f + ui.high - 2.5f) / 2, ui.high - 4.15f - side * .47f)
     fun x(p: Int) = cx + (Board.x(p) - .5f) * side
     fun y(p: Int) = cy + (Board.y(p) - .5f) * side * .94f
     private val matY get() = ui.low + 2.55f
@@ -179,18 +182,18 @@ class Yard(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     fun draw() {
         val j = shake * shake * .3f; val dx = sin(time * 83f) * j; val dy = sin(time * 97f) * j; kit.batch.projectionMatrix = kit.batch.projectionMatrix.translate(dx, dy, 0f)
         ground(); board(); if (idle) marks(); things(); if (run.phase != Phase.BUILD) hand(); bits.draw(); kit.batch.projectionMatrix = kit.batch.projectionMatrix.translate(-dx, -dy, 0f)
-        head(); if (run.phase == Phase.MOVE || chips.isNotEmpty()) chips(); bits.words(ui.px); word(); if (signFor > 0f) sign(); if (!taught && idle && signFor <= 0f && wordFor <= 0f) teach()
+        head(); if (run.phase == Phase.MOVE || chips.isNotEmpty()) chips(); bits.words(ui.px, ui.w, ui.high - 2.9f); word(); if (signFor > 0f) sign(); if (!taught && idle && signFor <= 0f && wordFor <= 0f) teach()
     }
     private fun ground() { val p = kit.picture("land${(run.yard - 1) / 3 % 4}"); val k = max(ui.w / p.regionWidth, ui.h / p.regionHeight) * 1.03f; kit.draw(p, ui.w / 2, ui.h / 2, p.regionWidth * k, p.regionHeight * k) }
     private fun board() {
         for ((a, b) in LINES) { kit.line(x(a), y(a) - .06f, x(b), y(b) - .06f, .22f, Ink.NIGHT, .35f); kit.line(x(a), y(a), x(b), y(b), .16f, Ink.CREAM, .9f) }
         val choosing = run.phase == Phase.BUILD && plan != null
-        for (p in 0 until Board.SIZE) { val corner = p == 0 || Board.corner(p) || p == 15; val z = (if (corner) 1.36f else 1.0f) * (1 + pop[p] * .12f); if (choosing && p > 0) kit.draw(kit.soft, x(p), y(p), 2f, 1.9f, 0f, if (p == plot) Ink.RED else Ink.GOLD, .5f + .3f * sin(time * 6f)); kit.draw(kit.disc, x(p) + .05f, y(p) - .1f, z, z * .9f, 0f, Ink.NIGHT, .45f); kit.draw(kit.picture(if (corner) "corner" else "spot"), x(p), y(p), z, z * .92f) }
+        for (p in 0 until Board.SIZE) { val corner = p == 0 || Board.corner(p) || p == 15; val z = (if (corner) 1.36f else 1.0f) * grain * (1 + pop[p] * .12f); if (choosing && p > 0) kit.draw(kit.soft, x(p), y(p), 2f, 1.9f, 0f, if (p == plot) Ink.RED else Ink.GOLD, .5f + .3f * sin(time * 6f)); kit.draw(kit.disc, x(p) + .05f, y(p) - .1f, z, z * .9f, 0f, Ink.NIGHT, .45f); kit.draw(kit.picture(if (corner) "corner" else "spot"), x(p), y(p), z, z * .92f) }
         ui.title("집", x(0), y(0), .5f, Ink.DARK)
     }
     /** Where the chosen throw leads: a dotted way, a ring that beats, and what it would bring. */
     private fun marks() {
-        for ((w, gain) in ways()) { val at = if (w.to == Board.HOME) 0 else w.to; val z = 1.55f + .16f * sin(time * 7f)
+        for ((w, gain) in ways()) { val at = if (w.to == Board.HOME) 0 else w.to; val z = (1.55f + .16f * sin(time * 7f)) * grain
             var a = w.from; var before = a; if (run.tosses[w.toss] != Toss.BACK) for (k in 0 until run.tosses[w.toss].steps) { val n = Board.next(a, k == 0, w.short, if (a == Board.MIDDLE) -1 else before); if (n == Board.HOME) break; kit.draw(kit.disc, x(n), y(n), .3f, .3f, 0f, Ink.GOLD, .55f + .45f * sin(time * 9f - k)); before = a; a = n }
             kit.draw(kit.soft, x(at), y(at), z * 1.7f, z * 1.6f, 0f, Ink.GOLD, .8f); kit.draw(kit.disc, x(at), y(at), z, z * .92f, 0f, Ink.RED, .95f); kit.draw(kit.disc, x(at), y(at), z * .82f, z * .75f, 0f, Ink.PAPER)
             if (run.houses[at] == null) ui.title(if (gain > 0) "+$gain" else "0", x(at), y(at), .5f, Ink.RED, within = 1.05f) }
@@ -199,13 +202,13 @@ class Yard(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     /** Everything that stands on the board, from the far side to the near one. */
     private fun things() {
         val all = ArrayList<Pair<Float, () -> Unit>>()
-        for (p in 0 until Board.SIZE) run.houses[p]?.let { h -> if (!(p == plot && plan != null)) all += y(p) + .1f to { house(h, run.floors[p], x(p), y(p) + .05f, 1.42f * (1 + pop[p] * .22f)) } }
-        plan?.let { h -> if (plot >= 0) all += y(plot) + .1f to { house(h, if (run.houses[plot] == h) min(3, run.floors[plot] + 1) else 1, x(plot), y(plot) + .25f + .08f * sin(time * 6f), 1.65f, .9f) } }
-        for (m in imps) all += (if (m.tied > 0f) 0f else m.y - .02f) to { val z = 1.32f; if (m.tied <= 0f) kit.draw(kit.soft, m.x + .1f, m.y - .2f, z, z * .5f, 0f, Ink.NIGHT, .5f); ui.fit(if (m.tied > 0f) "goblin1" else "goblin0", m.x, m.y + z * .32f + if (m.tied > 0f) 0f else abs(sin(time * 3f + m.at)) * .06f, z, z, turn = if (m.tied > 0f) m.tied * 700f else sin(time * 2.4f + m.at) * 4f) }
+        for (p in 0 until Board.SIZE) run.houses[p]?.let { h -> if (!(p == plot && plan != null)) all += y(p) + .1f to { house(h, run.floors[p], x(p), y(p) + .05f, 1.42f * grain * (1 + pop[p] * .22f)) } }
+        plan?.let { h -> if (plot >= 0) all += y(plot) + .1f to { house(h, if (run.houses[plot] == h) min(3, run.floors[plot] + 1) else 1, x(plot), y(plot) + .25f + .08f * sin(time * 6f), 1.65f * grain, .9f) } }
+        for (m in imps) all += (if (m.tied > 0f) 0f else m.y - .02f) to { val z = 1.32f * grain; if (m.tied <= 0f) kit.draw(kit.soft, m.x + .1f, m.y - .2f, z, z * .5f, 0f, Ink.NIGHT, .5f); ui.fit(if (m.tied > 0f) "goblin1" else "goblin0", m.x, m.y + z * .32f + if (m.tied > 0f) 0f else abs(sin(time * 3f + m.at)) * .06f, z, z, turn = if (m.tied > 0f) m.tied * 700f else sin(time * 2.4f + m.at) * 4f) }
         val ways = if (idle) ways() else emptyList()
-        for (p in pieces) all += y1of(p) - .05f - p.id * .001f to { val z = 1.3f; val can = ways.any { it.first.from == p.at } && (p.at != Board.WAITING || pieces.first { it.at == Board.WAITING } == p); val hop = if (can) abs(sin(time * 5f + p.id)) * .12f else 0f; val k = p.t; kit.draw(kit.soft, px(p) + .1f, MathUtils.lerp(p.y0, p.y1, k) - .22f, z * 1.05f, z * .5f, 0f, Ink.NIGHT, .5f); ui.fit("horse${p.id}", px(p), py(p) + z * .3f + hop, z, z, turn = p.lean, alpha = 1f) }
+        for (p in pieces) all += y1of(p) - .05f - p.id * .001f to { val z = 1.3f * grain; val can = ways.any { it.first.from == p.at } && (p.at != Board.WAITING || pieces.first { it.at == Board.WAITING } == p); val hop = if (can) abs(sin(time * 5f + p.id)) * .12f else 0f; val k = p.t; kit.draw(kit.soft, px(p) + .1f, MathUtils.lerp(p.y0, p.y1, k) - .22f, z * 1.05f, z * .5f, 0f, Ink.NIGHT, .5f); ui.fit("horse${p.id}", px(p), py(p) + z * .3f + hop, z, z, turn = p.lean, alpha = 1f) }
         all.sortByDescending { it.first }; for (a in all) a.second()
-        for ((w, gain) in ways) { val at = if (w.to == Board.HOME) 0 else w.to; if (run.houses[at] != null) { kit.draw(kit.picture("bar"), x(at), y(at) + 1.35f, 1.35f, .62f, 0f, Ink.RED); ui.title(if (run.houses[at] == House.CAVE) "?" else "+$gain", x(at), y(at) + 1.35f, .42f, Ink.PAPER, within = 1.1f) } }
+        for ((w, gain) in ways) { val at = if (w.to == Board.HOME) 0 else w.to; if (run.houses[at] != null) { kit.draw(kit.picture("bar"), x(at), y(at) + 1.35f * grain, 1.35f, .62f, 0f, Ink.RED); ui.title(if (run.houses[at] == House.CAVE) "?" else "+$gain", x(at), y(at) + 1.35f * grain, .42f, Ink.PAPER, within = 1.1f) } }
     }
     private fun y1of(p: Piece) = MathUtils.lerp(p.y0, p.y1, p.t) - pieces.filter { it.at == p.at }.indexOf(p).let { if (p.at == Board.WAITING) 0f else it * .54f }
     private fun stick(k: Int, x: Float, y: Float, size: Float, turn: Float, flat: Boolean, squeeze: Float, shadow: Float) {
@@ -228,6 +231,8 @@ class Yard(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
             val y = matY + if (on) .22f else 0f; kit.draw(kit.picture("slab"), x + .06f, y - .14f, 1.75f * z, 2.1f * z, 0f, Ink.NIGHT, .6f); kit.draw(kit.picture("slab"), x, y, 1.75f * z, 2.1f * z, 0f, if (on) Ink.RED else Ink.CREAM); ui.title(Words.name(t), x, y + .3f, .82f * z, if (on) Ink.PAPER else Ink.DARK, within = 1.4f); ui.words(Words.steps(t), x, y - .55f, .32f, if (on) Ink.PAPER else Ink.CARD, within = 1.5f); if (many > 1) { kit.draw(kit.disc, x + .75f, y + .95f, .62f, .62f, 0f, Ink.NIGHT); ui.title("$many", x + .75f, y + .95f, .4f, Ink.GOLD) } }
         if (idle && run.phase == Phase.MOVE) ui.title(if (n > 1) "윷을 고르고, 갈 곳을 눌러요" else "말이나 갈 곳을 눌러요", cx, ui.low + .45f, .42f, Ink.PAPER, shade = Ink.NIGHT)
     }
+    /** A throw is being called out. */
+    val calling get() = wordFor > 0f
     private fun word() { val t = word ?: return; if (wordFor <= 0f) return; val whole = if (t.again) 1.35f else .85f; val u = whole - wordFor; val z = Interpolation.swingOut.apply(min(1f, u * 6f)); val a = min(1f, wordFor * 5f); val y = matY + 3.6f; val s = if (t.again) 2.6f else 1.5f; ui.title(Words.name(t) + if (t.again) "!" else "", cx, y, s * z, if (t.again) Ink.RED else if (t == Toss.OUT || t == Toss.BACK) Ink.PAPER else Ink.GOLD, alpha = a, shade = Ink.NIGHT); if (t.again) ui.title("한 번 더!", cx, y - 1.7f, .7f * z, Ink.PAPER, alpha = a, shade = Ink.NIGHT) }
     private fun head() {
         val tall = ui.h - ui.high + 2.55f; kit.draw(kit.picture("band"), ui.w / 2, ui.h - tall / 2, ui.w + .6f, tall, 0f, Ink.DARK); val y = ui.high - .68f; ui.title("${run.yard}마당", .4f, y, .62f, Ink.GOLD, Align.left, within = 2.1f)
@@ -239,7 +244,7 @@ class Yard(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     /** What the first yards have to say. */
     private fun teach() {
         if (run.yard > 2 || swing >= 0f) return; val at = pieces.map { it.at }
-        val t = when { run.phase == Phase.THROW && run.thrown == 0 -> "누르고 있다가 금빛에서 놓으면 윷이 잘 나와요"; run.phase == Phase.THROW && run.enough -> "목표를 채웠어요. 더 던지거나 여기서 끝내요"; run.phase == Phase.MOVE && at.any { it >= 0 && Board.corner(it) } -> "모서리에 딱 선 말은 지름길로 갈 수 있어요"; run.phase == Phase.MOVE && run.goblins.isNotEmpty() -> "도깨비 자리에 딱 서면 잡아요. 앞에 서면 쫓겨나요"; run.phase == Phase.MOVE && at.count { it >= 0 } == 1 && run.thrown in 2..5 -> "같은 자리에 서면 업고 함께 벌어요"; run.phase == Phase.MOVE && run.thrown <= 2 -> "집이 있는 칸에 서면 돈을 벌어요"; run.phase == Phase.THROW && run.thrown in 1..3 -> "윷이 다 떨어지기 전에 목표만큼 벌어요"; else -> return }
+        val t = when { run.phase == Phase.THROW && run.thrown == 0 -> "누르고 있다가 금빛에서 놓으면 윷이 잘 나와요"; run.phase == Phase.THROW && run.enough -> return; run.phase == Phase.MOVE && at.any { it >= 0 && Board.corner(it) } -> "모서리에 딱 선 말은 지름길로 갈 수 있어요"; run.phase == Phase.MOVE && run.goblins.isNotEmpty() -> "도깨비 자리에 딱 서면 잡아요. 앞에 서면 쫓겨나요"; run.phase == Phase.MOVE && at.count { it >= 0 } == 1 && run.thrown in 2..5 -> "같은 자리에 서면 업고 함께 벌어요"; run.phase == Phase.MOVE && run.thrown <= 2 -> "집이 있는 칸에 서면 돈을 벌어요"; run.phase == Phase.THROW && run.thrown in 1..3 -> "윷이 다 떨어지기 전에 목표만큼 벌어요"; else -> return }
         val y = matY + 2.9f; ui.panel(cx, y, 9.2f, .95f, Ink.PAPER); ui.words(t, cx, y, .4f, Ink.DARK, within = 8.4f)
     }
     /** For tools/play.py: what can be done, with places in parts of the screen. */

@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion
 import com.badlogic.gdx.math.MathUtils
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.random.Random
 
 /** Puffs of dust, splinters of stone, strips of paper and words: what flies about and is gone. */
@@ -36,6 +37,7 @@ class Bits(private val kit: Kit) {
         words.removeAll { it.age += dt; it.y += dt * 1.2f * (1 - it.age / it.life); it.age >= it.life }
     }
     fun draw() { for (b in bits) { val t = b.age / b.life; val s = 1 + b.grow * t; kit.draw(b.p, b.x, b.y, b.w * s, b.h * s * if (b.flip > 0f) MathUtils.cos(b.age * b.flip) else 1f, b.turn, b.color, ((1 - t) * 2.4f).coerceAtMost(1f)) } }
-    fun words(px: Float) { for (w in words) { val t = w.age / w.life; val pop = if (t < .12f) .5f + t / .12f * .75f else if (t < .22f) 1.25f - (t - .12f) * 2.5f else 1f; kit.write(w.s, w.x, w.y, w.high * pop, px, w.color, alpha = (1 - t).coerceAtMost(.3f) / .3f, shade = Ink.NIGHT) } }
+    /** (What is said near an edge stays whole: it moves inwards.) */
+    fun words(px: Float, wide: Float, top: Float) { for (w in words) { val t = w.age / w.life; val pop = if (t < .12f) .5f + t / .12f * .75f else if (t < .22f) 1.25f - (t - .12f) * 2.5f else 1f; val half = min(wide / 2, w.s.sumOf { (if (it.code > 0x1000) .92 else .6) }.toFloat() * w.high * .55f + .1f); kit.write(w.s, w.x.coerceIn(half, wide - half), min(w.y, top), w.high * pop, px, w.color, alpha = (1 - t).coerceAtMost(.3f) / .3f, shade = Ink.NIGHT) } }
     private companion object { val PAPERS = listOf(Ink.RED, Ink.GOLD, Ink.GREEN, Ink.PAPER, Ink.BLUE) }
 }

@@ -1,54 +1,74 @@
-"""Turns the pictures in art/ into the game's resources.
+"""Turns the drawn pictures in art/new/ into the game's pictures in assets/gfx/.
 
-python tools/art.py [--preview sheet.png]
-The sticks and the pieces were drawn on one plain colour: that colour is taken away (see-through), the picture is cut to the thing itself and made small.
-The mat is only made small.
+python tools/art.py [--sheet preview.jpg] [--stand-in]
+Things are drawn on flat magenta: that is taken away, with its tint in the soft edges. A sheet holds six things in 3 columns and 2 rows; each is cut to itself.
+--stand-in: plain shapes take the place of drawings that do not exist yet, to try the game out (never for a release: bundleRelease stops at the mark it leaves, assets/gfx/stand-in.txt).
 """
 import sys
 from pathlib import Path
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
+from scipy.ndimage import binary_dilation, gaussian_filter, label
+ROOT = Path(__file__).resolve().parent.parent; ART = ROOT / "art/new"; OUT = ROOT / "assets/gfx"; OUT.mkdir(parents=True, exist_ok=True); made = []; missing = []
 
-ROOT = Path(__file__).resolve().parent.parent; ART = ROOT / "art"; RES = ROOT / "app/src/main/res/drawable-nodpi"
-RES.mkdir(parents=True, exist_ok=True)
+def clear(name):
+    rgb = np.asarray(Image.open(ART / f"{name}.png").convert("RGB")).astype(np.float32); ground = np.median(rgb[:6].reshape(-1, 3), axis=0)
+    # How magenta a place is: red and blue both well over green.
+    pink = np.clip((np.minimum(rgb[..., 0], rgb[..., 2]) - rgb[..., 1]) / max(1.0, min(ground[0], ground[2]) - ground[1]), 0, 1); a = 1 - np.clip((pink - .3) / .5, 0, 1)
+    out = np.clip((rgb - (1 - a[..., None]) * ground) / np.maximum(a[..., None], .08), 0, 255)
+    edge = binary_dilation(a < .98, iterations=2); spill = np.maximum(0, np.minimum(out[..., 0], out[..., 2]) - out[..., 1]) * edge; out[..., 0] -= spill * .8; out[..., 2] -= spill
+    a[a < .05] = 0; return np.dstack([out, a * 255]).astype(np.uint8)
+def save(im, name): im.save(OUT / f"{name}.png", optimize=True); made.append((name, im.size, (OUT / f"{name}.png").stat().st_size // 1024))
+def cells(sheet):
+    px = clear(sheet); h, w = px.shape[:2]; solid = px[..., 3] > 40; marks, n = label(solid); sizes = np.bincount(marks.ravel()); ys, xs = np.indices(solid.shape); cut = []
+    middle = {k: (xs[marks == k].mean(), ys[marks == k].mean()) for k in range(1, n + 1) if sizes[k] > 60}
+    for k in range(6):
+        mine = [m for m, (x, y) in middle.items() if int(x * 3 / w) == k % 3 and int(y * 2 / h) == k // 3]; keep = np.isin(marks, mine); q = px.copy(); q[~keep] = 0; yy, xx = np.where(keep)
+        cut.append(Image.fromarray(q, "RGBA").crop((int(xx.min()) - 1, int(yy.min()) - 1, int(xx.max()) + 2, int(yy.max()) + 2)))
+    return cut
+def six(sheet, names, longest, same=False, square=False):
+    """The six things of a sheet: all made smaller by one measure (`same`: poses of one figure), or each to its longest side."""
+    cut = cells(sheet); one = longest / max(c.height if same else max(c.size) for c in cut)
+    for c, name in zip(cut, names):
+        if square: q = Image.new("RGBA", (max(c.size),) * 2, (0, 0, 0, 0)); q.paste(c, ((q.width - c.width) // 2, (q.height - c.height) // 2)); c = q      # stones: round, and in the middle
+        f = one if same else longest / max(c.size); save(c.resize((max(1, round(c.width * f)), max(1, round(c.height * f))), Image.LANCZOS), name)
 
-def cut(name, size, square=False):
-    """The thing of a picture without the plain colour around it: see-through where the colour is the ground's, with the ground's tint taken out of the soft edge."""
-    rgb = np.asarray(Image.open(ART / f"{name}.png").convert("RGB")).astype(np.float32)
-    edge = np.concatenate([rgb[:12].reshape(-1, 3), rgb[-12:].reshape(-1, 3), rgb[:, :12].reshape(-1, 3), rgb[:, -12:].reshape(-1, 3)]); ground = np.median(edge, axis=0)
-    far = np.sqrt(((rgb - ground) ** 2).sum(axis=2)); a = np.clip((far - 16) / 28, 0, 1); a = a * a * (3 - 2 * a)
-    clear = np.clip((rgb - (1 - a[..., None]) * ground) / np.maximum(a[..., None], .05), 0, 255)
-    ys, xs = np.where(a > .04); x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-    if square:  # a round piece keeps its middle in the middle
-        half = max(x1 - x0, y1 - y0) // 2 + 4; cx, cy = (x0 + x1) // 2, (y0 + y1) // 2; x0, x1, y0, y1 = cx - half, cx + half, cy - half, cy + half
-    im = Image.fromarray(np.dstack([clear, a * 255]).astype(np.uint8), "RGBA").crop((int(x0), int(y0), int(x1), int(y1)))
-    im = im.resize((size, size) if square else (round(im.width * size / im.height), size), Image.LANCZOS)
-    out = RES / f"{name.replace('-', '_')}.webp"; im.save(out, "WEBP", quality=90, method=6)
-    print(f"{name}: ground #{int(ground[0]):02X}{int(ground[1]):02X}{int(ground[2]):02X}, {im.size}, {out.stat().st_size // 1024} KB"); return im
 
-made = [cut("stick-flat", 420), cut("stick-round", 420), cut("token-gam", 220, True), cut("token-jjok", 220, True)]
-mat = Image.open(ART / "mat.png").convert("RGB").resize((640, 640), Image.LANCZOS); mat.save(RES / "mat.webp", "WEBP", quality=78, method=6)
-print("mat:", mat.size, (RES / "mat.webp").stat().st_size // 1024, "KB")
+INK = [(184, 64, 42), (217, 154, 43), (63, 125, 90), (47, 92, 134), (122, 82, 48), (239, 228, 204)]
+def plain(name, w, h, k, word="", round_=.2, nose=False):
+    """A stand-in: a rounded shape with a word on it (`nose`: a window at its front, so that one sees where it looks)."""
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im); d.rounded_rectangle((3, 3, w - 4, h - 4), min(w, h) * round_, fill=INK[k % 6])
+    if nose: d.rounded_rectangle((w * .16, h * .10, w * .84, h * .30), 6, fill=(200, 222, 232))
+    if word: d.text((w / 2, h / 2), word, (251, 247, 236) if k % 6 != 5 else (35, 52, 67), ImageFont.truetype(str(ROOT / "assets/fonts/title.ttf"), max(14, min(w, h) // 2)), anchor="mm")
+    save(im, name)
+def have(n): e = (ART / f"{n}.png").exists(); (None if e else missing.append(n)); return e
 
-# The title: the yard at dusk. The sticks that were drawn in the air are taken out of the sky (on the title the menu's own sticks fall): each is a slanting box, filled anew from the sky around it.
-yard = np.asarray(Image.open(ART / "title.png").convert("RGB")).astype(np.float32); ys, xs = np.mgrid[0:yard.shape[0], 0:yard.shape[1]]
-# (`wall` is where a house stands beside the second of them: nothing is taken from it.)
-for cx, cy, half, wide, slant, wall in ((195, 383, 128, 34, 40.8, 0), (199, 592, 120, 30, -37, 100), (812, 370, 124, 30, -51, 0), (850, 554, 134, 34, -43.4, 0)):
-    c, s = np.cos(np.radians(slant)), np.sin(np.radians(slant)); u = (xs - cx) * c + (ys - cy) * s; v = -(xs - cx) * s + (ys - cy) * c
-    box = (abs(u) < half + 9) & (abs(v) < wide + 9) & (xs >= wall); y0, y1, x0, x1 = ys[box].min() - 2, ys[box].max() + 3, max(xs[box].min() - 2, wall), xs[box].max() + 3
-    part = yard[y0:y1, x0:x1].copy(); hole = box[y0:y1, x0:x1]
-    # (Begun with what is straight above and below, then let settle until every point is the mean of its neighbours.)
-    for x in range(part.shape[1]):
-        rows = np.where(hole[:, x])[0]
-        if len(rows): a, b = rows[0] - 1, rows[-1] + 1; k = ((rows - a) / (b - a))[:, None]; part[rows, x] = part[a, x] * (1 - k) + part[b, x] * k
-    for n in range(500):
-        big = np.pad(part, ((1, 1), (1, 1), (0, 0)), mode="edge"); part[hole] = ((big[:-2, 1:-1] + big[2:, 1:-1] + big[1:-1, :-2] + big[1:-1, 2:]) / 4)[hole]
-    yard[y0:y1, x0:x1][hole] = (part + np.random.default_rng(1).normal(0, 1.2, part.shape))[hole]
-out = RES / "title.webp"; Image.fromarray(yard.clip(0, 255).astype(np.uint8)).save(out, "WEBP", quality=84, method=6); print("title:", out.stat().st_size // 1024, "KB; foot", yard[1530, 500].round())
-if "--preview" in sys.argv:
-    # Everything laid on the mat and on a dark ground, to see the cut edges.
-    sheet = Image.new("RGB", (1280, 640), "#2A2A2A"); sheet.paste(mat, (0, 0))
-    for left in (30, 670):
-        x = left
-        for im in made: sheet.paste(im, (x, 100), im); x += im.width + 24
-    sheet.save(sys.argv[sys.argv.index("--preview") + 1])
+SHEETS = [("horses", [f"horse{k}" for k in range(4)] + ["goblin0", "goblin1"], 300, False), ("houses1", [f"house{k}" for k in range(6)], 360, False), ("houses2", [f"house{k}" for k in range(6, 12)], 360, False), ("bits", ["house12", "house13", "spot", "corner", "coin", "luck"], 340, False),
+          ("sticks-back", [f"round{k}" for k in range(6)], 460, True), ("sticks-flat", [f"flat{k}" for k in range(6)], 460, True), ("gear", ["gear0", "gear1", "gear2", "gear3", "gear4", "post"], 240, False)]
+for sheet, names, size, same in SHEETS:
+    if have(sheet): six(sheet, names, size, same)
+if have("key-a"): save(Image.open(ART / "key-a.png").convert("RGB"), "title")
+for k in range(4):
+    if have(f"land{k}"): save(Image.open(ART / f"land{k}.png").convert("RGB").resize((900, 1350), Image.LANCZOS), f"land{k}")
+mark = OUT / "stand-in.txt"; mark.unlink(missing_ok=True)
+if missing: print("not drawn yet:", ", ".join(missing))
+if missing and "--stand-in" in sys.argv:
+    def flat(name, w, h, a, b, edge=None):
+        g = np.linspace(0, 1, h)[:, None, None]; p = np.broadcast_to(np.array(a) * (1 - g) + np.array(b) * g, (h, w, 3)).copy()
+        if edge: y, x = np.mgrid[0:h, 0:w]; t = ((x - w / 2) / (w * .72)) ** 2 + ((y - h * 1.02) / (h * .58)) ** 2 < 1; p[t] = edge
+        Image.fromarray(p.astype(np.uint8), "RGB").save(OUT / f"{name}.png")
+    if "key-a" in missing: flat("title", 1024, 1536, (232, 176, 110), (196, 150, 88))
+    for k, c in enumerate(((122, 140, 84), (84, 124, 92), (176, 112, 62), (96, 116, 142))):
+        if f"land{k}" in missing: flat(f"land{k}", 600, 900, c, (150, 116, 78), (206, 172, 112))
+    for sheet, names, size, same in SHEETS:
+        if sheet in missing:
+            for k, n in enumerate(names): plain(n, *((92, 460) if n[:4] in ("roun", "flat") else (size, size)), (4 if n.startswith("round") else 5 if n.startswith("flat") or n == "spot" else k), {"coin": "엽", "luck": "복", "spot": "", "corner": "", "goblin0": "깨", "goblin1": "묶", "post": ""}.get(n, "" if n[:4] in ("roun", "flat") else "말" if n.startswith("horse") else n.strip("abcdefghijklmnopqrstuvwxyz")), .5 if n in ("coin", "spot", "corner") or n[:4] in ("roun", "flat") else .25)
+    mark.write_text("Some pictures are stand-ins: " + ", ".join(missing) + "\n", newline="\n")
+print("\n".join(f"{n} {s} {k} KB" for n, s, k in made if "--stand-in" not in sys.argv))
+if "--sheet" in sys.argv:
+    W = 1600; board = Image.new("RGB", (W, 2400), (120, 120, 110)); x = y = row = 0
+    for n in dict.fromkeys(m[0] for m in made):
+        im = Image.open(OUT / f"{n}.png").convert("RGBA"); im.thumbnail((190, 190))
+        if x + im.width > W: x = 0; y += row; row = 0
+        board.paste(im, (x, y), im); x += im.width + 8; row = max(row, im.height + 8)
+    board.crop((0, 0, W, y + row)).save(sys.argv[sys.argv.index("--sheet") + 1], quality=88)

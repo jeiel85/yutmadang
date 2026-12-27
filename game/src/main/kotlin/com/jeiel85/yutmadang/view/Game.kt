@@ -155,10 +155,9 @@ class Game(private val host: Host) : ApplicationAdapter() {
         kit.batch.setColor(Ink.NIGHT.r, Ink.NIGHT.g, Ink.NIGHT.b, .9f); kit.batch.draw(kit.fade, 0f, 7.4f, ui.w, -7.4f)
         val c = if (broad) ui.w * .72f else ui.w / 2; val drop = Interpolation.bounceOut.apply(min(1f, since / .7f)); val y = ui.high - 2.3f
         ui.fit("logo", ui.w / 2, y + (1 - drop) * 6f, 9f, 4.3f)
-        if (save.runs > 0) { kit.draw(kit.picture("bar"), ui.w / 2, y - 2.75f, 5.4f, .9f, 0f, Ink.CREAM); ui.words("최고 %,d점 · ${save.yards}마당".format(save.best), ui.w / 2, y - 2.75f, .42f, Ink.DARK, within = 4.8f) }
         val b = ui.low + .3f; val going = yard != null && !yard!!.run.lost
         if (going) { val q = yard!!.run; ui.button("이어 하기", "이어 하기", c, b + 3.75f, 6.4f, 1.55f, small = "${q.yard}번째 마당") { go(Place.PLAY); onward() }; ui.button("새로 하기", "새로 하기", c, b + 5.35f, 4.4f, 1.05f, Ink.BLUE) { start() } }
-        else ui.button("게임 시작", "게임 시작", c, b + 3.75f, 6.4f, 1.65f) { start() }
+        else ui.button("게임 시작", "게임 시작", c, b + 3.75f, 6.4f, 1.65f, small = if (save.runs > 0) "최고 %,d점 · ${save.yards}마당".format(save.best) else "") { start() }
         ui.button("장터", "장터", c - 1.68f, b + 2.1f, 3.2f, 1.25f, Ink.GREEN, icon = "coin") { page = 0; show(Over.SHOP) }
         ui.button("집 이야기", "집 이야기", c + 1.68f, b + 2.1f, 3.2f, 1.25f, Ink.GREEN) { page = 0; show(Over.BOOK) }
         if (Gear.entries.any { save[it] < it.most && save.coins >= it.cost(save[it]) } || Sticks.entries.any { !save.has(it) && save.coins >= it.price }) kit.draw(kit.disc, c - .25f, b + 2.6f, .34f, .34f, 0f, Ink.GOLD)
@@ -231,8 +230,8 @@ class Game(private val host: Host) : ApplicationAdapter() {
         if (page == 1) {
             val h = min(5.2f, (high - ui.low - .2f) / 3)
             for (t in Sticks.entries) { val x = c + (t.ordinal % 2 - .5f) * w / 2; val y = high - h * (t.ordinal / 2 + .5f); val own = save.has(t); val used = save.sticks == t; ui.panel(x, y, w / 2 - .14f, h - .2f, if (used) Ink.PAPER else if (own) Ink.CREAM else Ink.ASH); for (n in 0..3) ui.fit(if (n % 2 == 0) "round${t.ordinal}" else "flat${t.ordinal}", x + (n - 1.5f) * .62f, y + h * .2f, 1f, h * .46f, turn = (n - 1.5f) * -6f + if (used) sin(since * 5f + n) * 3f else 0f)
-                ui.title(Words.name(t), x, y - h * .115f, .48f, Ink.DARK, within = w / 2 - .7f); ui.words(Words.effect(t), x, y - h * .21f, .29f, Ink.CARD, within = w / 2 - .7f)
-                if (used) ui.title("쓰는 중", x, y - h * .345f, .44f, Ink.RED) else if (own) ui.button("쓰기 ${Words.name(t)}", "쓰기", x, y - h * .345f, 2.6f, .95f, Ink.GREEN) { save.use(t); ears.sound("clack", .8f); keep() } else ui.button("사기 ${Words.name(t)}", "${t.price}", x, y - h * .345f, 2.6f, .95f, if (save.coins >= t.price) Ink.RED else Ink.DARK, icon = "coin") { if (save.buy(t)) { ears.sound("won"); keep() } else ears.sound("wrong", .5f) } }
+                ui.title(Words.name(t), x, y - h * .085f, .48f, Ink.DARK, within = w / 2 - .7f); ui.words(Words.effect(t), x, y - h * .18f, .29f, Ink.CARD, within = w / 2 - .7f)
+                if (used) ui.title("쓰는 중", x, y - h * .345f, .44f, Ink.RED) else if (own) ui.button("쓰기 ${Words.name(t)}", "쓰기", x, y - h * .345f, 2.6f, min(.95f, h * .19f), Ink.GREEN) { save.use(t); ears.sound("clack", .8f); keep() } else ui.button("사기 ${Words.name(t)}", "${t.price}", x, y - h * .345f, 2.6f, min(.95f, h * .19f), if (save.coins >= t.price) Ink.RED else Ink.DARK, icon = "coin") { if (save.buy(t)) { ears.sound("won"); keep() } else ears.sound("wrong", .5f) } }
         } else { val tall = min(3.1f, (high - ui.low - .2f) / Gear.entries.size)
             for ((n, g) in Gear.entries.withIndex()) { val l = save[g]; val y = high - tall * (n + .5f); ui.panel(c, y, w, tall - .2f); ui.fit("gear$n", c - w / 2 + 1.25f, y, 1.7f, tall - .7f); val x = c - w / 2 + 2.3f; ui.title(Words.name(g), x, y + tall * .22f, .56f, Ink.DARK, Align.left); ui.words(Words.effect(g, max(1, l)), x, y - .06f, .38f, Ink.CARD, Align.left, within = w - 5.3f)
                 for (i in 0 until g.most) kit.draw(kit.disc, x + .1f + i * .32f, y - tall * .26f, .22f, .22f, 0f, if (i < l) Ink.RED else Ink.ASH, if (i < l) 1f else .6f)

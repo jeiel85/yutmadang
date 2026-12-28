@@ -5,9 +5,11 @@ import com.badlogic.gdx.math.Interpolation
 import com.badlogic.gdx.math.MathUtils
 import com.badlogic.gdx.utils.Align
 import com.jeiel85.yutmadang.core.Board
+import com.jeiel85.yutmadang.core.Day
 import com.jeiel85.yutmadang.core.Event
 import com.jeiel85.yutmadang.core.House
 import com.jeiel85.yutmadang.core.Phase
+import com.jeiel85.yutmadang.core.Rules
 import com.jeiel85.yutmadang.core.Run
 import com.jeiel85.yutmadang.core.Toss
 import com.jeiel85.yutmadang.core.Way
@@ -46,6 +48,8 @@ class Yard(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     /** The throw that is about to be walked. */
     var pick = 0; private set
     private var got = 0; private var shown = 0f; private var shownScore = 0f; private var luck = 0; private var luckPop = 0f; private var gotPop = 0f; private var stepFor = 0f
+    /** What is special about this yard, under its number. */
+    private var note = ""
     private var sign = ""; private var signFor = 0f; private var signColor = Ink.RED
     /** The finger is down and the hand swings: 0 is low, 1 is just right, more is too hard. */
     var swing = -1f; private set
@@ -58,8 +62,8 @@ class Yard(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
 
     init { meet() }
     /** A new yard: the horses wait, the goblins stand where they stand. */
-    fun meet() { queue.clear(); laters.clear(); run.events.clear(); busy = 0f; done = 0f; got = run.earned; shown = got.toFloat(); luck = run.luck; chips.clear(); chips += run.tosses; pick = 0; plan = null; plot = -1; swing = -1f; imps.clear(); run.goblins.forEach { g -> imps += Imp(g).also { it.x = x(g); it.y = y(g) } }; for (p in pieces) { p.at = run.horses[p.id]; put(p) }; moving = emptyList(); word = null; wordFor = 0f; say("${run.yard}번째 마당", Ink.GREEN, 1.3f); feel.sound("tick", .8f, .8f) }
-    fun again() { done = 0f; say("세 번 더!", Ink.RED, 1.2f) }
+    fun meet() { queue.clear(); laters.clear(); run.events.clear(); busy = 0f; done = 0f; got = run.earned; shown = got.toFloat(); luck = run.luck; chips.clear(); chips += run.tosses; pick = 0; plan = null; plot = -1; swing = -1f; imps.clear(); run.goblins.forEach { g -> imps += Imp(g).also { it.x = x(g); it.y = y(g) } }; for (p in pieces) { p.at = run.horses[p.id]; put(p) }; moving = emptyList(); word = null; wordFor = 0f; say("${run.yard}번째 마당", Ink.GREEN, if (run.day == Day.PLAIN || run.thrown > 0 && run.throws < Rules.THROWS) 1.3f else 2.6f); note = if (run.day == Day.PLAIN) "" else "${Words.name(run.day)}, ${Words.effect(run.day)}"; feel.sound("tick", .8f, .8f) }
+    fun again() { done = 0f; note = ""; say("세 번 더!", Ink.RED, 1.2f) }
     val idle get() = queue.isEmpty() && busy <= 0f && laters.isEmpty() && air < 0f
 
     // ---- Where things are
@@ -147,7 +151,10 @@ class Yard(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
     }
 
     // ---- What happens
+    /** Whoever else wants to know what is shown (the goals). */
+    var seen: (Event) -> Unit = {}
     private fun show(e: Event) {
+        seen(e)
         when (e) {
             is Event.Thrown -> {
                 last = e; air = 0f; word = null; val same = e.flat.take(3).all { it } || e.flat.take(3).none { it }; tense = same && e.toss != Toss.OUT; feel.sound("throw"); feel.knock(25, .5f)
@@ -240,7 +247,8 @@ class Yard(private val kit: Kit, private val ui: Ui, private val feel: Feel, val
         val z = y - 1.12f; val left = run.throws + if (air >= 0f) 1 else 0; ui.words("남은 윷", .4f, z, .34f, Ink.CREAM, Align.left); for (k in 0 until min(left, 10)) { kit.box(1.75f + k * .24f, z - .24f, .15f, .48f, Ink.GOLD) }; if (left > 10) ui.words("+${left - 10}", 4.25f, z, .32f, Ink.GOLD, Align.left)
         ui.fit("luck", ui.w * .56f, z, .62f * (1 + luckPop * .5f), .62f * (1 + luckPop * .5f)); ui.title("×%.1f".format(java.util.Locale.ROOT, 1 + luck * .1f), ui.w * .56f + .42f, z, .46f * (1 + luckPop * .4f), if (luckPop > 0f) Ink.GOLD else Ink.PAPER, Align.left); ui.title("%,d점".format((shownScore + .5f).toInt()), ui.w - .4f, z, .42f, Ink.CREAM, Align.right, within = 2.6f)
     }
-    private fun sign() { val y = cy + side * .10f; val a = min(1f, signFor * 5f); kit.draw(kit.picture("bar"), cx + .1f, y - .16f, 8.4f, 1.6f, -1.5f, Ink.NIGHT, .6f * a); kit.draw(kit.picture("bar"), cx, y, 8.4f, 1.6f, -1.5f, signColor, a); ui.title(sign, cx, y, .8f, Ink.PAPER, alpha = a, within = 7.4f) }
+    private fun sign() { val y = cy + side * .10f; val a = min(1f, signFor * 5f); kit.draw(kit.picture("bar"), cx + .1f, y - .16f, 8.4f, 1.6f, -1.5f, Ink.NIGHT, .6f * a); kit.draw(kit.picture("bar"), cx, y, 8.4f, 1.6f, -1.5f, signColor, a); ui.title(sign, cx, y, .8f, Ink.PAPER, alpha = a, within = 7.4f)
+        if (note.isNotEmpty() && signColor == Ink.GREEN) { kit.draw(kit.picture("bar"), cx, y - 1.45f, 8.4f, 1.1f, 0f, Ink.PAPER, a); ui.title(note, cx, y - 1.45f, .46f, Ink.RED, alpha = a, within = 7f) } }
     /** What the first yards have to say. */
     private fun teach() {
         if (run.yard > 2 || swing >= 0f) return; val at = pieces.map { it.at }

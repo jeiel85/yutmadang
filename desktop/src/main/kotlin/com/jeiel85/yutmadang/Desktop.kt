@@ -15,6 +15,8 @@ import com.jeiel85.yutmadang.core.place
 import com.jeiel85.yutmadang.view.Bare
 import com.jeiel85.yutmadang.view.Game
 import com.jeiel85.yutmadang.view.Over
+import com.jeiel85.yutmadang.core.Day
+import com.jeiel85.yutmadang.core.Run
 import com.jeiel85.yutmadang.view.Words
 import java.util.zip.Deflater
 import kotlin.math.min
@@ -67,7 +69,7 @@ private fun film(out: String, seed: Int, from: Float, until: Float, every: Float
 }
 
 private fun pages(out: String, config: Lwjgl3ApplicationConfiguration) {
-    val host = Bare("0.3.0").also { it.write("save", "2;2450;6;9;214;0,1,2,0,1;1,1,0,0,0,0;1") }
+    val host = Bare("0.3.0").also { it.write("save", "2;2450;6;9;214;0,1,2,0,1;1,1,0,0,0,0;1"); it.write("goals", "1;1,1,1,1,1,0,1,0,0" + ",0".repeat(21) + ";5,7,8;1,1,1") }
     val game = Game(host).also { it.tick = 1f / 60; it.wide = WIDE; it.tall = TALL; it.seed = 11 }
     Lwjgl3Application(object : ApplicationListener by game {
         override fun render() {
@@ -75,10 +77,12 @@ private fun pages(out: String, config: Lwjgl3ApplicationConfiguration) {
             fun wait(s: Float, play: Boolean = false) { var t = 0f; while (t < s) { if (play) hand.step(1f / 60); buffer.begin(); game.render(); buffer.end(); t += 1f / 60 } }
             fun shot(name: String, after: Float = 1f) { wait(after); shoot(buffer, "$out/%02d-$name.png".format(n++)) }
             shot("logo", .7f); wait(2.4f); shot("title"); game.show(Over.SHOP); shot("gear", .3f); game.ui.tap("윷가락"); shot("sticks", .3f)
-            for (o in listOf(Over.BOOK, Over.SETTINGS, Over.HOW, Over.CREDITS, Over.WIPE)) { game.show(o); shot(o.name.lowercase(), .3f) }
+            for (o in listOf(Over.GOALS, Over.BOOK, Over.SETTINGS, Over.HOW, Over.CREDITS, Over.WIPE)) { game.show(o); shot(o.name.lowercase(), .3f) }
             game.show(Over.NONE); wait(.1f); game.ui.tap("게임 시작"); wait(5f, true); game.show(Over.PAUSE); shot("pause", .3f); game.show(Over.NONE)
             val run = game.yard!!.run; var t = 0f; while (game.over != Over.BUILD && !run.lost && t < 120f) { wait(.25f, true); t += .25f }; shot("build", .8f)
-            while (run.phase == Phase.BUILD) run.next(); while (!run.lost) { when (run.phase) { Phase.THROW -> run.toss(); Phase.MOVE -> run.go(run.ways().first()); Phase.BUILD -> run.next(); Phase.LOST -> Unit } }; game.yard!!.meet(); game.show(Over.NONE); wait(3f); shot("lost", .8f); game.ui.tap("끝내기"); shot("result", 1.6f); println("$n pages"); buffer.dispose(); Gdx.app.exit()
+            while (run.phase == Phase.BUILD) run.next(); while (!run.lost) { when (run.phase) { Phase.THROW -> run.toss(); Phase.MOVE -> run.go(run.ways().first()); Phase.BUILD -> run.next(); Phase.LOST -> Unit } }; game.yard!!.meet(); game.show(Over.NONE); wait(3f); shot("lost", .8f); game.ui.tap("끝내기"); shot("result", 1.6f)
+            // A yard with something special about it, as it is announced.
+            game.seed = (1..999).first { Run(it).day(5) == Day.GOBLINS }; game.start(); hand.reach(5); shot("day", .6f); println("$n pages"); buffer.dispose(); Gdx.app.exit()
         }
     }, config)
 }

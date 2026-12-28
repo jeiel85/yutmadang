@@ -51,7 +51,7 @@ class RulesTest {
     @Test fun `whatever is done, every run ends or goes on`() {
         for (seed in 1..120) { val rng = Random(seed); val r = Run(seed); var n = 0
             while (!r.lost && n++ < 4000 && r.yard < 40) { when (r.phase) { Phase.THROW -> if (r.enough && rng.nextInt(4) == 0) r.stop() else r.toss(rng.nextFloat(), rng.nextInt(5) == 0); Phase.MOVE -> { val w = r.ways(); assertTrue("seed $seed: nothing can be done", w.isNotEmpty()); r.go(w.random(rng)) }; Phase.BUILD -> { r.build(r.offers.random(rng), rng.nextInt(1, Board.SIZE)); r.next() }; Phase.LOST -> Unit }
-                assertTrue(r.horses.all { it in -1 until Board.SIZE } && r.throws >= 0 && r.goblins.size <= 3 && r.goblins.toSet().size == r.goblins.size && 0 !in r.goblins); r.events.clear() }
+                assertTrue(r.horses.all { it in -1 until Board.SIZE } && r.throws >= 0 && r.goblins.size <= 3 + (if (r.day == Day.GOBLINS) Rules.IMPS else 0) && r.goblins.toSet().size == r.goblins.size && 0 !in r.goblins); r.events.clear() }
             assertTrue("seed $seed goes on for ever", n < 4000) }
     }
     @Test fun `after a loss one has a few more throws`() { val r = Run(3); while (!r.lost) { if (r.phase == Phase.THROW) r.toss() else if (r.phase == Phase.MOVE) r.go(r.ways().first()) else r.next() }; val e = r.earned; r.revive(); assertEquals(Phase.THROW, r.phase); assertEquals(Rules.MORE, r.throws); assertEquals(e, r.earned) }

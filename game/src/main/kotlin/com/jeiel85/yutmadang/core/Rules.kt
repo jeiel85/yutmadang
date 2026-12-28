@@ -29,8 +29,20 @@ object Rules {
     /** A throw that is just right: so often a poor one is thrown again. */
     const val RIGHT = .55f
     const val MORE = 3
+    /** From this yard on some are special. */
+    const val DAYS = 4
+    /** On a market day every house pays so much more. */
+    const val MARKET = 3
+    /** Under a full moon a stick falls on its round side more often. */
+    const val MOON = .68f
+    /** When goblins run about: so many more, each worth so many times as much. */
+    const val IMPS = 2
+    const val PRIZE = 4
     fun coins(yards: Int, score: Int, purse: Int) = ((yards * 8 + score / 45) * (1 + .2f * purse)).toInt()
 }
+
+/** What is special about a yard, from the fourth on: houses pay more on a market day, the sticks fall better under a full moon, goblins run about but are worth more. */
+enum class Day { PLAIN, MARKET, MOON, GOBLINS }
 
 /** What four sticks can say. */
 enum class Toss(val steps: Int) { /** Off the mat: nothing. */ OUT(0), BACK(-1), DO(1), GAE(2), GEOL(3), YUT(4), MO(5); val again get() = this == YUT || this == MO }

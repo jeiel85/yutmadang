@@ -58,6 +58,11 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
     var bestChain = 0; private set
     private var streak = 0
     val goal get() = Rules.goal(yard)
+    /** What is special about a yard: always the same for the same run, never the same twice running. */
+    fun day(at: Int): Day = drawn(at).takeIf { it == Day.PLAIN || it != drawn(at - 1) } ?: Day.PLAIN
+    private fun drawn(at: Int) = if (at < Rules.DAYS) Day.PLAIN else when (Random(seed * 53 + at).nextInt(5)) { 0 -> Day.MARKET; 1 -> Day.MOON; 2 -> Day.GOBLINS; else -> Day.PLAIN }
+    val day get() = day(yard)
+    private val prize get() = Rules.CAUGHT * if (day == Day.GOBLINS) Rules.PRIZE else 1
     val lost get() = phase == Phase.LOST
     var offers = emptyList<House>(); private set
     var built = 0; private set
@@ -66,7 +71,7 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
     /** The next yard: the houses stay, the horses begin again. */
     fun next() {
         yard++; horses.fill(Board.WAITING); trails.forEach { it.clear() }; used.fill(false); tosses.clear(); earned = 0; enough = false; throws = Rules.THROWS + g(Gear.ARM); goblins.clear(); streak = 0
-        repeat(Rules.goblins(yard)) { goblins += (6..19).filter { it !in goblins }.random(rng) }; phase = Phase.THROW
+        repeat(Rules.goblins(yard) + if (day == Day.GOBLINS) Rules.IMPS else 0) { goblins += (6..19).filter { it !in goblins }.random(rng) }; phase = Phase.THROW
     }
     /** For bots and tests: the same run once more, going its own way from here. */
     fun copy(seed: Int): Run { val r = Run(this.seed, gear, sticks, far, Random(seed)); r.yard = yard; r.phase = phase; horses.copyInto(r.horses); for (k in trails.indices) { r.trails[k].clear(); r.trails[k] += trails[k] }; houses.copyInto(r.houses); grown.copyInto(r.grown); floors.copyInto(r.floors); used.copyInto(r.used); r.goblins.clear(); r.goblins += goblins; r.tosses.clear(); r.tosses += tosses; r.throws = throws; r.earned = earned; r.score = score; r.luck = luck; r.chain = chain; r.enough = enough; r.events.clear(); return r }
@@ -79,7 +84,7 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
         events += Event.Thrown(t, flat, lucky); if (t.again) streak++ else { streak = 0; throws-- }; if (t != Toss.OUT) tosses += t
         if (!t.again) { phase = Phase.MOVE; settle() }; return t
     }
-    private fun fall() = BooleanArray(4) { rng.nextFloat() < Rules.FLAT }
+    private fun fall() = BooleanArray(4) { rng.nextFloat() < if (day == Day.MOON) Rules.MOON else Rules.FLAT }
     private fun read(f: BooleanArray) = when (f.count { it }) { 0 -> Toss.MO; 1 -> if (f[0]) Toss.BACK else Toss.DO; 2 -> Toss.GAE; 3 -> Toss.GEOL; else -> Toss.YUT }
 
     // ---- Walking
@@ -103,7 +108,7 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
     /** Payments in a row since the sticks were thrown. */
     var chain = 0; private set
     private var times = 1
-    private fun pay(at: Int, coins: Int, horses: Int, h: House?) { if (coins * horses <= 0) return; val c = lucky((coins * horses + chain / Rules.ROW) * times); earned += c; score += c; chain++; events += Event.Paid(at, c, h, chain, horses * times); if (!enough && earned >= goal) { enough = true; events += Event.Enough() } }
+    private fun pay(at: Int, coins: Int, horses: Int, h: House?) { if (coins * horses <= 0) return; val c = lucky(((coins + if (h != null && day == Day.MARKET) Rules.MARKET else 0) * horses + chain / Rules.ROW) * times); earned += c; score += c; chain++; events += Event.Paid(at, c, h, chain, horses * times); if (!enough && earned >= goal) { enough = true; events += Event.Enough() } }
     private fun lucky(coins: Int) = (coins * (1 + Rules.LUCK * luck) + .001f).toInt()
     private fun home(who: List<Int>) { val c = lucky(Rules.home(who.size) * times); luck += Rules.luck(who.size); for (h in who) { horses[h] = Board.WAITING; trails[h].clear() }; earned += c; score += c; chain++; events += Event.Home(who.size, c, luck); if (!enough && earned >= goal) { enough = true; events += Event.Enough() } }
     private fun count(h: House) = houses.count { it == h }
@@ -111,7 +116,7 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
     private fun land(at: Int, who: List<Int>, deep: Int) {
         val n = who.size
         // Goblins that are met are caught, and that is worth another throw.
-        if (goblins.remove(at)) { val c = lucky(Rules.CAUGHT * times); earned += c; score += c; events += Event.Caught(at, c); throws++; if (!enough && earned >= goal) { enough = true; events += Event.Enough() } }
+        if (goblins.remove(at)) { val c = lucky(prize * times); earned += c; score += c; events += Event.Caught(at, c); throws++; if (!enough && earned >= goal) { enough = true; events += Event.Enough() } }
         val here = horses.count { it == at }; if (here > n && deep == 0) events += Event.Stacked(at, here)
         when (val h = houses[at]) {
             null -> pay(at, Rules.STEP + g(Gear.SHOES), n, null)
@@ -119,7 +124,7 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
             House.WELL -> { pay(at, 3, n, h); if (deep < 3) { var a = at; for (k in 0..1) { val to = Board.next(a, k == 0, true, trails[who[0]].lastOrNull() ?: -1); events += Event.Step(a, to, n, k == 1 || to == Board.HOME); for (q in who) { trails[q] += a; horses[q] = to }; a = to; if (to == Board.HOME) { home(who); return }; if (k == 0) pass(to, n) else land(to, who, deep + 1) } } }
             House.FERRY -> { pay(at, 5, n, h); if (deep < 3) { val to = ((1 until Board.SIZE).map { (at + it) % Board.SIZE }).firstOrNull { houses[it] == House.FERRY && it > at }; if (to != null) { events += Event.Ferried(at, to); for (q in who) { trails[q] += at; horses[q] = to }; pay(to, 5, n, h) } } }
             House.TOTEM -> { times *= 1 + floors[at]; events += Event.Doubled(at, times); pay(at, 4, n, h) }
-            House.RING -> { pay(at, 5, n, h); for (q in goblins.filter { abs(it - at) <= 3 || it in Board.beside[at] }) { goblins.remove(q); val c = lucky(Rules.CAUGHT * times); earned += c; score += c; throws++; events += Event.Caught(q, c) } }
+            House.RING -> { pay(at, 5, n, h); for (q in goblins.filter { abs(it - at) <= 3 || it in Board.beside[at] }) { goblins.remove(q); val c = lucky(prize * times); earned += c; score += c; throws++; events += Event.Caught(q, c) } }
             House.BELL -> { pay(at, 3, n, h); for (q in Board.beside[at]) if (houses[q] != null && houses[q] != House.BELL) worth(q)?.let { pay(q, it, n, houses[q]) } }
             else -> worth(at, true)?.let { pay(at, it, n * if (h == House.CLOTH) n else 1, h) }
         }

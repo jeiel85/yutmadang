@@ -56,6 +56,8 @@ class Game(private val host: Host) : ApplicationAdapter() {
     private var asked = 0
     private var still = 0f
     private var placed = ""
+    /** Which moment of the run was last written down. */
+    private var put = -1L
     private var told = ""
     /** Pictures still to be got ready while the studio's mark is up, so that nothing stutters later. */
     internal val waiting = ArrayDeque(listOf("title", "logo", "bar", "slab", "band", "spot", "corner", "coin", "luck", "goblin0", "goblin1") + List(4) { "land$it" } + List(4) { "horse$it" } + List(House.entries.size) { "house$it" } + List(Sticks.entries.size) { "round$it" } + List(Sticks.entries.size) { "flat$it" } + List(Gear.entries.size) { "gear$it" })
@@ -63,7 +65,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
     override fun create() {
         kit = Kit(); ears = Ears(host); ui = Ui(kit, ears); save = Save(host.read("save"))
         ears.sounds = host.read("sound") != "off"; ears.music = host.read("music") != "off"; ears.shakes = host.read("feel") != "off"
-        fit(); Gdx.input.setCatchKey(Input.Keys.BACK, true)
+        fit(); recall(); Gdx.input.setCatchKey(Input.Keys.BACK, true)
         Gdx.input.inputProcessor = object : InputAdapter() {
             private val v = Vector3(); private var onYard = false
             private fun at(x: Int, y: Int): Vector3 { v.set(x.toFloat(), y.toFloat(), 0f); return ui.cam.unproject(v) }
@@ -79,8 +81,15 @@ class Game(private val host: Host) : ApplicationAdapter() {
     }
     private fun fit() { val w = if (wide > 0) wide else Gdx.graphics.width; val h = if (tall > 0) tall else Gdx.graphics.height; if (w == 0 || h == 0) return; ui.resize(w, h, if (wide > 0) h / 20 else Gdx.graphics.safeInsetTop, if (wide > 0) h / 40 else Gdx.graphics.safeInsetBottom) }
     override fun resize(width: Int, height: Int) = fit()
-    override fun pause() { yard?.cancel(); if (place == Place.PLAY && (over == Over.NONE || over == Over.BUILD)) show(Over.PAUSE); keep() }
+    override fun pause() { yard?.cancel(); if (place == Place.PLAY && (over == Over.NONE || over == Over.BUILD)) show(Over.PAUSE); keep(); jot() }
     private fun keep() { host.write("save", save.line) }
+    /** Writes down the run as it stands: when the system closes the game, it goes on from there. (Nothing once its result has been shown.) */
+    private fun jot() { val r = yard?.run; host.write("run", if (r == null || over == Over.RESULT) "" else listOf(r.line, if (revived) 1 else 0, counted, built, turns, news.joinToString(",") { "${it.ordinal}" }).joinToString("|")) }
+    private fun recall() {
+        val p = host.read("run").split("|"); if (p.size != 6) return; val run = Run.read(p[0]) ?: return; val n = p.subList(1, 5).map { it.toIntOrNull()?.takeIf { v -> v >= 0 } ?: return }
+        val some = if (p[5].isEmpty()) emptyList() else p[5].split(",").map { it.toIntOrNull()?.let { i -> House.entries.getOrNull(i) } ?: return }
+        yard = Yard(kit, ui, ears, run).also { it.taught = save.runs > 1 }; revived = n[0] == 1; counted = n[1]; built = n[2]; turns = n[3]; news += some
+    }
     private fun go(to: Place) { place = to; since = 0f; show(Over.NONE) }
     fun show(o: Over) { over = o; opened = 0f }
     /** Back to playing: to building, if that is what comes. */
@@ -102,9 +111,9 @@ class Game(private val host: Host) : ApplicationAdapter() {
     /** A new run, perhaps with a house to build at once. */
     fun start(gift: Boolean = false) {
         val run = Run(if (seed != 0) seed else Random.nextInt(1, 1 shl 30), save.gear.copyOf(), save.sticks, save.yards); if (gift) run.gift()
-        yard = Yard(kit, ui, ears, run).also { it.taught = save.runs > 1 }; revived = false; doubled = false; beat = false; news.clear(); counted = 0; built = 0; turns = 1; go(Place.PLAY)
+        yard = Yard(kit, ui, ears, run).also { it.taught = save.runs > 1 }; revived = false; doubled = false; beat = false; news.clear(); counted = 0; built = 0; turns = 1; put = -1; go(Place.PLAY)
     }
-    private fun home() { between { if (yard?.run?.lost == true) yard = null; go(Place.TITLE) } }
+    private fun home() { between { if (over == Over.RESULT) yard = null; go(Place.TITLE) } }
 
     override fun render() {
         val dt = if (tick > 0f) tick else Gdx.graphics.deltaTime.coerceAtMost(1f / 20)
@@ -115,8 +124,8 @@ class Game(private val host: Host) : ApplicationAdapter() {
         ui.begin(dt); kit.batch.begin()
         if (place == Place.PLAY && b != null) {
             if (over == Over.NONE || over == Over.LOST || over == Over.BUILD) b.step(dt)
-            b.draw()
-            if (over == Over.NONE && b.done > (if (b.run.lost) .9f else .7f)) { if (!b.run.lost) { if (counted != b.run.yard) { counted = b.run.yard; built = 0; turns = 1; val far = max(save.yards, b.run.yard); for (h in House.entries) if (h.from in save.yards + 1..far && h !in news) news += h }; show(Over.BUILD) } else if (revived) finish() else show(Over.LOST) }
+            b.draw(); val now = b.run.let { ((((it.yard * 1_000_000L + it.thrown) * 100 + it.tosses.size) * 100 + it.throws) * 10 + it.phase.ordinal) * 10 + it.built }; if (now != put) { put = now; jot() }
+            if (over == Over.NONE && b.done > (if (b.run.lost) .9f else .7f)) { if (!b.run.lost) { if (counted != b.run.yard) { counted = b.run.yard; built = 0; turns = 1; val far = max(save.yards, b.run.yard); for (h in House.entries) if (h.from in save.yards + 1..far && h !in news) news += h; jot() }; show(Over.BUILD) } else if (revived) finish() else show(Over.LOST) }
         }
         when (place) { Place.LOGO -> logo(); Place.TITLE -> title(); Place.PLAY -> controls() }
         when (over) {
@@ -128,7 +137,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
         if (host.heard) b?.let { q -> val r = q.run; val how = "run ${r.yard} ${r.phase} ${if (q.idle) "idle" else "busy"} goal ${r.goal} earned ${r.earned} throws ${r.throws} tosses ${r.tosses.size} score ${r.score} ${q.where}"; if (how != told) { told = how; host.tell(how) } }
         if (host.heard) { val spots = ui.places; if (spots != placed) { placed = spots; host.tell("places $spots") } }
     }
-    private fun finish() { val r = yard!!.run; val won = r.yard - 1; earned = Rules.coins(won, r.score, save[Gear.PURSE]); save.earn(earned); beat = save.note(r.score, won); shownCoins = 0f; host.trade.finished(); keep(); show(Over.RESULT); ears.sound("over") }
+    private fun finish() { val r = yard!!.run; val won = r.yard - 1; earned = Rules.coins(won, r.score, save[Gear.PURSE]); save.earn(earned); beat = save.note(r.score, won); shownCoins = 0f; host.trade.finished(); keep(); show(Over.RESULT); jot(); ears.sound("over") }
     /** What an ad gives; whoever bought the ads off gets it at once. */
     /** An ad was asked for: until the answer comes nothing can be pressed (for some seconds at most), and it counts once, on the screen that asked. */
     private fun answer(then: (Boolean) -> Unit): (Boolean) -> Unit { val mine = ++asked; val from = place to over; still = 6f; return { if (mine == asked) { asked++; still = 0f; if (from == place to over) then(it) } } }
@@ -155,7 +164,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
         kit.batch.setColor(Ink.NIGHT.r, Ink.NIGHT.g, Ink.NIGHT.b, .9f); kit.batch.draw(kit.fade, 0f, 7.4f, ui.w, -7.4f)
         val c = if (broad) ui.w * .72f else ui.w / 2; val drop = Interpolation.bounceOut.apply(min(1f, since / .7f)); val y = ui.high - 2.3f
         ui.fit("logo", ui.w / 2, y + (1 - drop) * 6f, 9f, 4.3f)
-        val b = ui.low + .3f; val going = yard != null && !yard!!.run.lost
+        val b = ui.low + .3f; val going = yard != null
         if (going) { val q = yard!!.run; ui.button("이어 하기", "이어 하기", c, b + 3.75f, 6.4f, 1.55f, small = "${q.yard}번째 마당") { go(Place.PLAY); onward() }; ui.button("새로 하기", "새로 하기", c, b + 5.35f, 4.4f, 1.05f, Ink.BLUE) { start() } }
         else ui.button("게임 시작", "게임 시작", c, b + 3.75f, 6.4f, 1.65f, small = if (save.runs > 0) "최고 %,d점 · ${save.yards}마당".format(save.best) else "") { start() }
         ui.button("장터", "장터", c - 1.68f, b + 2.1f, 3.2f, 1.25f, Ink.GREEN, icon = "coin") { page = 0; show(Over.SHOP) }
@@ -185,7 +194,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
         kit.batch.setColor(Ink.NIGHT.r, Ink.NIGHT.g, Ink.NIGHT.b, .92f); kit.batch.draw(kit.fade, 0f, b + 5.9f, ui.w, -5.9f - b)
         if (!open) {
             ui.title("${r.yard}번째 마당을 끝냈어요", c, b + 4.7f, .6f, Ink.PAPER, within = w)
-            if (turns == 1) ui.button("하나 더", "하나 더 짓기", c, b + 3.2f, 6.6f, 1.25f, Ink.GREEN, small = gift("광고 없이", "광고 보기"), on = gifts) { reward { turns = 2; r.again() } }
+            if (turns == 1) ui.button("하나 더", "하나 더 짓기", c, b + 3.2f, 6.6f, 1.25f, Ink.GREEN, small = gift("광고 없이", "광고 보기"), on = gifts) { reward { turns = 2; r.again(); jot() } }
             ui.button("다음 마당", "다음 마당", c, b + 1.35f, 7f, 1.6f, small = "목표 ${Rules.goal(r.yard + 1)}냥" + if (Rules.goblins(r.yard + 1) > Rules.goblins(r.yard)) " · 도깨비가 늘어요" else "") { r.next(); show(Over.NONE); y.meet() }
         } else if (plan != null) {
             ui.fit("house${plan.ordinal}", c - w / 2 + 1.1f, b + 4.35f, 1.7f, 1.7f); ui.title(Words.name(plan), c - w / 2 + 2.2f, b + 4.65f, .6f, Ink.GOLD, Align.left); ui.words(Words.effect(plan), c - w / 2 + 2.2f, b + 4.0f, .38f, Ink.PAPER, Align.left, within = w - 2.4f)
@@ -254,7 +263,7 @@ class Game(private val host: Host) : ApplicationAdapter() {
     }
     private fun wipe() {
         ui.cover(1f); cover("land0", .28f); val c = ui.w / 2; val m = ui.h / 2; ui.panel(c, m, 8f, 6.4f); ui.title("기록을 지울까요?", c, m + 2f, .66f, Ink.DARK); ui.words("기록, 엽전, 장터에서 산 것이 모두 처음으로 돌아가요", c, m + 1.15f, .36f, Ink.BLUE, within = 7f)
-        ui.button("지우기", "지우기", c, m - .1f, 5.6f, 1.25f) { save.wipe(); yard = null; keep(); show(Over.SETTINGS) }; ui.button("그만두기", "그만두기", c, m - 1.7f, 5.6f, 1.25f, Ink.BLUE) { show(Over.SETTINGS) }
+        ui.button("지우기", "지우기", c, m - .1f, 5.6f, 1.25f) { save.wipe(); yard = null; keep(); jot(); show(Over.SETTINGS) }; ui.button("그만두기", "그만두기", c, m - 1.7f, 5.6f, 1.25f, Ink.BLUE) { show(Over.SETTINGS) }
     }
     private fun how() {
         val top = page("놀이 방법"); val c = ui.w / 2; val rows = listOf(

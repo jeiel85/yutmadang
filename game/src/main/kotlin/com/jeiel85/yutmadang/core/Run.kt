@@ -148,6 +148,29 @@ class Run(val seed: Int, private val gear: IntArray = IntArray(Gear.entries.size
     fun gift() { val at = (2..12).filter { houses[it] == null && !Board.corner(it) }.ifEmpty { (1 until Board.SIZE).filter { houses[it] == null } }.randomOrNull(rng) ?: return; houses[at] = House.entries.filter { it.from <= far }.random(rng) }
     /** Lost, and going on all the same: a few more throws. */
     fun revive() { check(lost); throws = Rules.MORE; phase = Phase.THROW }
+    /** The run as it stands, as one line: what is left of it when the system closes the game. The rules decide everything at once, so it can be written at any time: also a throw that is still in the air is in it. */
+    val line: String get() = (listOf(1, seed, sticks.ordinal, far, yard, phase.ordinal, throws, earned, score, if (enough) 1 else 0, luck, thrown, best, bestChain, streak, chain, built) + listOf(gear.toList(), horses.toList(), houses.map { it?.ordinal ?: -1 }, floors.toList(), grown.toList(), used.map { if (it) 1 else 0 }, goblins, tosses.map { it.ordinal }, offers.map { it.ordinal }).map { it.joinToString(",") } + trails.joinToString("/") { it.joinToString(",") }).joinToString(";")
+
     /** (For tests and pictures.) */
     fun skip(to: Int) { yard = to - 1; next() }
+
+    companion object {
+        /** The run that wrote this line; null where the line makes no sense. */
+        fun read(line: String): Run? {
+            val p = line.split(";"); if (p.size != 27 || p[0] != "1") return null
+            val n = p.subList(0, 17).map { it.toIntOrNull() ?: return null }; val sticks = Sticks.entries.getOrNull(n[2]) ?: return null; val phase = Phase.entries.getOrNull(n[5]) ?: return null; if (n[4] !in 1..9999 || n[6] !in 0..99 || n[9] !in 0..1 || n.drop(2).any { it < 0 }) return null
+            fun numbers(s: String, from: Int, to: Int, size: Int = -1): List<Int>? { val l = if (s.isEmpty()) emptyList() else s.split(",").map { it.toIntOrNull() ?: return null }; return l.takeIf { (size < 0 || l.size == size) && l.all { it in from..to } } }
+            val gear = numbers(p[17], 0, 99, Gear.entries.size)?.takeIf { l -> Gear.entries.all { l[it.ordinal] <= it.most } } ?: return null
+            // (Dice of its own from here on, the same every time this line is read.)
+            val r = Run(n[1], gear.toIntArray(), sticks, n[3], Random(line.hashCode())); val all = Board.SIZE
+            val horses = numbers(p[18], Board.WAITING, all - 1, r.horses.size) ?: return null; val houses = numbers(p[19], -1, House.entries.size - 1, all) ?: return null; val floors = numbers(p[20], 1, Rules.FLOORS, all) ?: return null; val grown = numbers(p[21], 0, 1_000_000, all) ?: return null
+            val used = numbers(p[22], 0, 1, all) ?: return null; val goblins = numbers(p[23], 0, all - 1) ?: return null; val tosses = numbers(p[24], 1, Toss.entries.size - 1) ?: return null; val offers = numbers(p[25], 0, House.entries.size - 1) ?: return null
+            val trails = p[26].split("/").map { numbers(it, 0, all - 1) ?: return null }; if (trails.size != horses.size) return null
+            r.yard = n[4]; r.phase = phase; r.throws = n[6]; r.earned = n[7]; r.score = n[8]; r.enough = n[9] == 1; r.luck = n[10]; r.thrown = n[11]; r.best = n[12]; r.bestChain = n[13]; r.streak = n[14]; r.chain = n[15]; r.built = n[16]
+            for (i in 0 until all) { r.houses[i] = House.entries.getOrNull(houses[i]); r.floors[i] = floors[i]; r.grown[i] = grown[i]; r.used[i] = used[i] == 1 }; for (i in horses.indices) { r.horses[i] = horses[i]; r.trails[i].clear(); r.trails[i] += trails[i] }
+            r.goblins.clear(); r.goblins += goblins; r.tosses.clear(); r.tosses += tosses.map { Toss.entries[it] }; r.offers = offers.map { House.entries[it] }; r.events.clear()
+            // Something must be there to do.
+            return r.takeIf { when (phase) { Phase.THROW -> r.throws > 0; Phase.MOVE -> r.ways().isNotEmpty(); Phase.BUILD -> r.offers.isNotEmpty(); Phase.LOST -> true } }
+        }
+    }
 }

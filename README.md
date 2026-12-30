@@ -1,6 +1,14 @@
-# 윷마당
+<img src="docs/icon.webp" width="112" align="right" alt="윷마당 아이콘">
+
+# 윷마당 — 윷놀이 건설 게임
 
 윷을 던져 말을 몰고, 윷판 위에 집을 지어 마당마다 커지는 목표를 채우는 게임입니다. 도, 개, 걸, 윷, 모는 그대로인데 윷판이 판마다 달라집니다.
+
+**[소개 페이지](https://jeiel85.github.io/yutmadang/)** · [Play 비공개 테스트 참여](https://play.google.com/apps/testing/com.jeiel85.yutmadang)([테스터 그룹](https://groups.google.com/g/sitdory-tester) 가입 후) · [개인정보처리방침](https://jeiel85.github.io/yutmadang/privacy.html)
+
+| 영어 이름 | 장르 | 기기 | 기술 | 상태 |
+|---|---|---|---|---|
+| Yut Madang | 윷놀이 건설 게임 | Android 8.0 이상 | Kotlin · libGDX | Google Play 비공개 테스트 |
 
 - 패키지: `com.jeiel85.yutmadang` (디버그는 `.debug`). Google Play 비공개 테스트에 올립니다([docs/PLAY_RELEASE.md](docs/PLAY_RELEASE.md)). GitHub에는 소스만 있고 APK는 내지 않습니다.
 - 0.2.1까지는 컴퓨터와 번갈아 두는 보통 윷놀이였습니다. 0.3.0에서 규칙·그림·소리·엔진을 모두 새로 만들었습니다([docs/DECISIONS.md](docs/DECISIONS.md)).

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>윷마당 · 윷놀이 건설 게임</title>
+<meta name="description" content="윷을 던져 말을 몰고, 윷판 위에 집을 지어 마당마다 커지는 목표를 채우는 게임. 윷판이 판마다 달라집니다">
+<link rel="canonical" href="https://jeiel85.github.io/yutmadang/">
+<link rel="icon" href="icon.webp">
+<meta property="og:type" content="website">
+<meta property="og:title" content="윷마당 · 윷놀이 건설 게임">
+<meta property="og:description" content="윷을 던져 말을 몰고, 윷판 위에 집을 지어 마당마다 커지는 목표를 채우는 게임. 윷판이 판마다 달라집니다">
+<meta property="og:url" content="https://jeiel85.github.io/yutmadang/">
+<meta property="og:image" content="https://jeiel85.github.io/yutmadang/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#4c6341">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{color-scheme:dark;--key:#4c6341;--on:#ffffff;--bg:#2f3d28;--ink:#f4f3ee;--soft:#bcc0b6;--card:#404d39}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
+h1,h2{font-family:"Black Han Sans","Pretendard Variable","Malgun Gothic",sans-serif;font-weight:400;line-height:1.1;margin:0}
+header,section,footer{padding:clamp(36px,6vw,80px) max(6vw,20px)}
+header>div,section>div,footer>div{max-width:1120px;margin:auto}
+header{background:var(--key);color:var(--on)}
+header>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(24px,5vw,72px);align-items:center}
+h1{font-size:clamp(44px,8vw,92px)}
+.en{margin:10px 0 24px;font-size:18px;opacity:.85}
+.lead{font-size:clamp(17px,1.7vw,20px);max-width:34em;margin:0 0 28px}
+.art{display:block;width:min(100%,440px);height:auto;margin:auto;-webkit-mask:radial-gradient(closest-side,#000 82%,transparent);mask:radial-gradient(closest-side,#000 82%,transparent)}
+nav a{display:inline-block;padding:12px 22px;margin:0 8px 8px 0;border:2px solid var(--on);border-radius:999px;color:var(--on);text-decoration:none;font-weight:700}
+nav .go{background:var(--on);color:var(--key)}
+a:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.note{font-size:15px;margin:10px 0 0}.note a{color:inherit}
+h2{font-size:clamp(30px,4vw,44px);margin-bottom:28px}
+.shots{padding-block:clamp(28px,4vw,56px) 0}
+.shots>div{overflow-x:auto;display:flex;gap:20px;align-items:flex-start}
+.shots img{flex:1 0 auto;width:100%;min-width:860px;height:auto;border-radius:18px;display:block}
+ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+li{background:var(--card);border-radius:18px;padding:22px 24px}
+li:last-child:nth-child(odd){grid-column:1/-1}li p{margin:0}h3{margin:0 0 6px;font-size:19px}
+footer{background:var(--key);color:var(--on)}footer a{color:inherit}
+dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:0 0 32px}dt{font-size:14px;opacity:.85}dd{margin:2px 0 0;font-weight:700}
+footer p{margin:0;display:flex;flex-wrap:wrap;gap:8px 22px}
+@media(max-width:760px){header>div{grid-template-columns:minmax(0,1fr)}.art{width:min(72%,300px);order:-1}ul{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<header><div>
+<div><h1>윷마당</h1><p class="en">Yut Madang</p><p class="lead">윷을 던져 말을 몰고, 윷판 위에 집을 지어 마당마다 커지는 목표를 채우는 게임입니다. 도, 개, 걸, 윷, 모는 그대로인데 윷판이 판마다 달라집니다.</p><nav><a class="go" href="https://play.google.com/apps/testing/com.jeiel85.yutmadang">Play 테스트 참여</a><a href="https://github.com/jeiel85/yutmadang">GitHub에서 소스 보기</a></nav><p class="note">테스트에 참여하려면 먼저 <a href="https://groups.google.com/g/sitdory-tester">테스터 그룹</a>에 가입해야 합니다.</p></div>
+<img class="art" src="icon.webp" width="512" height="512" alt="윷마당 아이콘">
+</div></header>
+<main>
+<section class="shots"><div><img src="screens.jpg" width="1892" height="640" alt="윷마당 화면" loading="lazy"></div></section>
+<section><div><h2>이렇게 놉니다</h2><ul>
+<li><h3>던지기</h3><p>꾹 누르고 있다가 힘 막대가 금빛일 때 놓으면 좋은 윷이 더 자주 나옵니다. 너무 세면 멍석 밖으로 나갈 수 있습니다(낙). 윷과 모는 한 번 더 던집니다. 앞의 셋이 같은 면이면 마지막 하나가 끝까지 흔들립니다.</p></li>
+<li><h3>옮기기</h3><p>던진 윷 가운데 하나를 고르고 갈 곳을 누릅니다. 갈 곳마다 얼마를 벌지 적혀 있습니다. 모서리와 가운데에 딱 선 말은 지름길로 갈 수 있습니다.</p></li>
+<li><h3>벌기</h3><p>빈 칸은 1냥, 집은 집마다 다르게 줍니다. 잇달아 벌수록 조금씩 더 법니다.</p></li>
+<li><h3>업기</h3><p>같은 칸의 말은 함께 가고 함께 법니다. 여럿이 한꺼번에 돌아오면 큰돈과 <b>복</b>이 들어오고, 복은 그 판이 끝날 때까지 모든 벌이를 늘립니다.</p></li>
+<li><h3>도깨비</h3><p>딱 그 자리에 서면 잡고 한 번 더 던집니다. 도깨비가 밟으면 말이 처음으로 쫓겨납니다.</p></li>
+<li><h3>마당</h3><p>윷이 떨어지기 전에 목표를 채우면 집을 하나 짓습니다(14가지, 여섯은 멀리 갈수록 알게 됩니다). 같은 집 위에 지으면 층이 올라갑니다(3층까지).</p></li>
+<li><h3>별난 마당</h3><p>넷째 마당부터 장날, 보름달, 도깨비 소동이 섞여 옵니다. 다음 마당이 무엇인지는 집을 지을 때 보입니다.</p></li>
+<li><p>지면 광고를 보고(광고를 없앤 사람은 바로) 한 번 윷을 세 번 더 던질 수 있습니다.</p></li>
+<li><p><b>장터</b>에서 엽전으로 물건 5종을 올리고 윷가락 6종을 삽니다.</p></li>
+<li><p><b>과제</b> 30개가 셋씩 걸립니다. 놀던 중에 끝내면 바로 보상을 받고, 새 과제는 그 판이 끝난 뒤에 옵니다.</p></li>
+</ul></div></section>
+</main>
+<footer><div>
+<dl><div><dt>종류</dt><dd>윷놀이 건설 게임</dd></div><div><dt>기기</dt><dd>Android 8.0 이상</dd></div><div><dt>상태</dt><dd>Google Play 비공개 테스트 중</dd></div><div><dt>만든 방법</dt><dd>Kotlin, libGDX</dd></div></dl>
+<p><a href="https://github.com/jeiel85/yutmadang">소스 저장소</a><a href="privacy.html">개인정보처리방침</a><a href="https://jeiel85.github.io/ko/">EL Studio의 다른 앱</a></p>
+</div></footer>
+</body>
+</html>
